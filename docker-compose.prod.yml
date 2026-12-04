@@ -40,6 +40,9 @@ services:
       LLM_MODEL: ${LLM_MODEL:-google_genai:gemini-3.5-flash}
       LLM_FALLBACK_MODELS: ${LLM_FALLBACK_MODELS:-}
       CORS_ORIGINS: ${CORS_ORIGINS:?set in .env}
+      # a stalled model download must fail fast instead of holding the model lock forever
+      HF_HUB_DOWNLOAD_TIMEOUT: "30"
+      HF_HUB_ETAG_TIMEOUT: "15"
       ENVIRONMENT: production
       OPEN_ACCESS: "false"
       ALLOW_PRIVATE_INTEGRATION_URLS: "false"

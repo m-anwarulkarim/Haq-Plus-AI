@@ -51,6 +51,10 @@ done
 echo ">> applying migrations"
 "${COMPOSE[@]}" run --rm --no-deps backend alembic upgrade head
 
+echo ">> caching embedding models (the first deploy downloads ~600 MB; later runs are instant)"
+"${COMPOSE[@]}" run --rm --no-deps backend python -m app.scripts.warm_models \
+  || echo "!! model warm-up failed; the API still starts and retries the download in the background"
+
 echo ">> starting services"
 "${COMPOSE[@]}" up -d
 

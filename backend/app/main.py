@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -5,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.agents.runtime import build_runtime
+from app.agents.warmup import warm_models_quietly
 from app.api.admin_errors import register_admin_error_handlers
 from app.api.assistant_errors import register_assistant_error_handlers
 from app.api.v1.router import api_router
@@ -17,10 +19,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with build_runtime() as runtime:
         app.state.chat_runtime = runtime
         scheduler = start_scheduler()
+        warmup = None
+        if get_settings().environment != "test":
+            # Off the request path: the API serves immediately while the models finish downloading.
+            warmup = asyncio.create_task(asyncio.to_thread(warm_models_quietly))
         try:
             yield
         finally:
             await stop_scheduler(scheduler)
+            if warmup is not None and not warmup.done():
+                warmup.cancel()
 
 
 def create_app() -> FastAPI:

@@ -1,10 +1,12 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from httpx import AsyncClient
 from sqlalchemy import select
 
+from app.core.config import get_settings
 from app.db.session import SessionFactory
 from app.models import AuditLog, Conversation
 from tests.fake_llm import ScriptedChat, say
@@ -41,13 +43,16 @@ async def test_list_orders_date_range_uses_business_day_bounds(client: AsyncClie
     old = datetime.now(UTC) - timedelta(days=10)
     await make_order(issued.tenant.id, created_at=old)
     await make_order(issued.tenant.id)
-    old_day = old.date().isoformat()
+    # The API filters by business-timezone days, so derive the calendar day the same way;
+    # using the UTC date breaks for six hours every day (Dhaka is UTC+6).
+    old_date = old.astimezone(ZoneInfo(get_settings().business_timezone)).date()
+    old_day = old_date.isoformat()
 
     only_old = await client.get(
         f"{ADMIN}/orders", params={"date_from": old_day, "date_to": old_day}, headers=admin()
     )
     recent = await client.get(
-        f"{ADMIN}/orders", params={"date_from": (old.date() + timedelta(days=2)).isoformat()}, headers=admin()
+        f"{ADMIN}/orders", params={"date_from": (old_date + timedelta(days=2)).isoformat()}, headers=admin()
     )
 
     assert only_old.json()["total"] == 1 and recent.json()["total"] == 1
