@@ -1,0 +1,84 @@
+# Production stack for a shared Linux server.
+#   - own compose project ("haqplus"), own network and volumes
+#   - nothing is published on a public interface: the host nginx proxies to 127.0.0.1 ports
+#   - memory limits keep it from starving other workloads on the same machine
+# Configuration comes from ./.env (see .env.production.example); run via deploy/deploy.sh.
+name: haqplus
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  backend:
+    build:
+      context: ./backend
+      args:
+        INSTALL_DEV: "false"
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set in .env}
+      ADMIN_SECRET: ${ADMIN_SECRET:?set in .env}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-google_genai:gemini-3.5-flash}
+      LLM_FALLBACK_MODELS: ${LLM_FALLBACK_MODELS:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:?set in .env}
+      ENVIRONMENT: production
+      OPEN_ACCESS: "false"
+      ALLOW_PRIVATE_INTEGRATION_URLS: "false"
+    volumes:
+      - modelcache:/home/appuser/.cache/fastembed
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-18001}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4).status == 200 else 1)"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+      start_period: 60s
+    mem_limit: 2500m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_URL:?set in .env}
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://backend:8000
+      COOKIE_SECURE: "true"
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-13001}:3000"
+    mem_limit: 600m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  pgdata:
+  modelcache:
