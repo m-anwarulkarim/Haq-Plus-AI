@@ -3,7 +3,7 @@
 #   - nothing is published on a public interface: the host nginx proxies to 127.0.0.1 ports
 #   - memory limits keep it from starving other workloads on the same machine
 # Configuration comes from ./.env (see .env.production.example); run via deploy/deploy.sh.
-name: haqplus
+name: kazi-ai
 
 services:
   db:
