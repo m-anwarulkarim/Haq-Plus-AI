@@ -43,6 +43,8 @@ services:
       # a stalled model download must fail fast instead of holding the model lock forever
       HF_HUB_DOWNLOAD_TIMEOUT: "30"
       HF_HUB_ETAG_TIMEOUT: "15"
+      # the "xet" transfer path ignores those timeouts and can hang silently at 0% CPU
+      HF_HUB_DISABLE_XET: "1"
       ENVIRONMENT: production
       OPEN_ACCESS: "false"
       ALLOW_PRIVATE_INTEGRATION_URLS: "false"
