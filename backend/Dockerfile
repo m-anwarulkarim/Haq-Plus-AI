@@ -6,13 +6,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /srv
 
-COPY pyproject.toml ./
+COPY pyproject.toml constraints.txt ./
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
 COPY tests ./tests
 ARG INSTALL_DEV=false
-RUN if [ "$INSTALL_DEV" = "true" ]; then pip install ".[dev]"; else pip install .; fi
+# constraints.txt pins every dependency to the versions the tests ran against (a fresh
+# opentelemetry release once broke FastAPI at runtime). Regenerate it deliberately when upgrading.
+RUN if [ "$INSTALL_DEV" = "true" ]; then pip install -c constraints.txt ".[dev]"; else pip install -c constraints.txt .; fi
 
 RUN useradd --create-home appuser \
     && mkdir -p /home/appuser/.cache/fastembed \
