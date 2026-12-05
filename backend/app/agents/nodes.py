@@ -237,6 +237,8 @@ def make_submit_order(deps: AgentDeps):
             "status": placed.status,
             "total": str(placed.total),
             "currency": placed.currency,
+            "tracking_number": placed.tracking_number,
+            "tracking_url": placed.tracking_url,
         }
         message = ToolMessage(_submit_result(placed), tool_call_id=call["id"], name=CONFIRM_ORDER)
         return reply(message, pending_order=None, order_result=outcome)

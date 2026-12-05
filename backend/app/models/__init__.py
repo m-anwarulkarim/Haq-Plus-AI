@@ -10,6 +10,7 @@ from app.models.sync_run import SyncRun
 from app.models.tenant import Tenant
 from app.models.variant import ProductVariant
 from app.models.webhook_event import WebhookEvent
+from app.models.widget_settings import WidgetSettings
 
 __all__ = [
     "ApiKey",
@@ -26,4 +27,5 @@ __all__ = [
     "SyncRun",
     "Tenant",
     "WebhookEvent",
+    "WidgetSettings",
 ]

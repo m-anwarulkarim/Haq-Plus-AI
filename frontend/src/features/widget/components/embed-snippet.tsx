@@ -21,7 +21,8 @@ export function EmbedSnippet({ widgetUrl, apiUrl, publicKey }: EmbedSnippetProps
         <CardTitle>Embed code</CardTitle>
         <CardDescription>
           Paste this once, just before the closing body tag of your website. The public key is
-          safe to expose; your secret key never goes here.
+          safe to expose; your secret key never goes here. Colours, texts and position are set on the
+          Appearance tab; the widget picks up changes within a minute, no re-install needed.
         </CardDescription>
       </CardHeader>
       <CardContent>

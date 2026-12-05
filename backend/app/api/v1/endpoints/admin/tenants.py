@@ -16,6 +16,8 @@ from app.schemas.admin.tenants import (
     TenantOut,
     TenantUpdate,
 )
+from app.schemas.widget import WidgetSettingsIn, WidgetSettingsOut
+from app.services import widget_settings
 from app.services.admin import customers as customer_admin
 from app.services.admin import tenants as tenant_admin
 
@@ -75,3 +77,15 @@ async def erase_customer_data(
     runtime: ChatRuntime = Depends(get_chat_runtime),
 ) -> EraseCustomerOut:
     return await customer_admin.erase_customer(session, tenant_id, body, runtime)
+
+
+@router.get("/{tenant_id}/widget", response_model=WidgetSettingsOut)
+async def read_widget(tenant_id: uuid.UUID, session: SessionDep) -> WidgetSettingsOut:
+    return await widget_settings.get_settings(session, tenant_id)
+
+
+@router.put("/{tenant_id}/widget", response_model=WidgetSettingsOut)
+async def replace_widget(
+    tenant_id: uuid.UUID, body: WidgetSettingsIn, session: SessionDep
+) -> WidgetSettingsOut:
+    return await widget_settings.replace_settings(session, tenant_id, body, audited=True)

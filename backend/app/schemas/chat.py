@@ -1,11 +1,13 @@
 import uuid
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints
 
 # Unguessable by design: it scopes a customer's long-term memory, so clients must generate >= 16 random chars.
-CustomerRef = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{16,100}$")]
+CUSTOMER_REF_PATTERN = r"^[A-Za-z0-9_-]{16,100}$"
+CustomerRef = Annotated[str, StringConstraints(pattern=CUSTOMER_REF_PATTERN)]
 
 
 class ChatRequest(BaseModel):
@@ -20,6 +22,23 @@ class OrderOutcome(BaseModel):
     status: str
     total: Decimal
     currency: str
+    tracking_number: str | None = None
+    tracking_url: str | None = None  # absolute http(s) link only
+
+
+class CustomerOrderOut(BaseModel):
+    """One order as its customer's widget may see it: no contact details, no address."""
+
+    reference: str
+    order_number: str | None
+    status: str
+    fulfillment_status: str
+    payment_status: str
+    tracking_number: str | None
+    tracking_url: str | None
+    total: Decimal
+    currency: str
+    updated_at: datetime
 
 
 class ChatResponse(BaseModel):

@@ -10,6 +10,7 @@ const TABS = [
   { label: "Settings", segment: "/settings" },
   { label: "API keys", segment: "/keys" },
   { label: "Integration", segment: "/integration" },
+  { label: "Widget", segment: "/widget" },
   { label: "Products", segment: "/products" },
   { label: "Orders", segment: "/orders" },
   { label: "Conversations", segment: "/conversations" },

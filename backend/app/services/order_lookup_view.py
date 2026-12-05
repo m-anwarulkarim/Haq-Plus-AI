@@ -4,6 +4,7 @@ from typing import Any
 
 from app.models import Order
 from app.services import pii
+from app.services.tracking import safe_tracking_url
 
 PLACEMENT_TEXT = {
     "pending": "being processed",
@@ -36,7 +37,7 @@ def order_view(order: Order) -> dict[str, Any]:
         "store_status_text": order.external_status_text,
         "delivery_charge": str(order.shipping_amount) if order.shipping_amount is not None else None,
         "tracking_number": order.tracking_number,
-        "tracking_url": order.tracking_url,
+        "tracking_url": safe_tracking_url(order.tracking_url),
         "ship_to": pii.last_part_of_address(pii.read_contact(order).address),
     }
     number = {"order_number": order.external_order_id} if order.external_order_id else {}

@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Conversation, Order, OrderItem, Product, ProductVariant
 from app.services import order_push, order_shipping, order_verify, pii
 from app.services.availability import shortage
+from app.services.tracking import safe_tracking_url
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,8 @@ class PlacedOrder:
     currency: str
     failure_reason: str | None
     external_order_id: str | None = None
+    tracking_number: str | None = None
+    tracking_url: str | None = None
 
     @property
     def reference(self) -> str:
@@ -262,7 +265,14 @@ def _totals_text(proposal: dict[str, Any]) -> str:
 
 def _placed(order: Order) -> PlacedOrder:
     return PlacedOrder(
-        order.id, order.status, order.total, order.currency, order.failure_reason, order.external_order_id
+        order.id,
+        order.status,
+        order.total,
+        order.currency,
+        order.failure_reason,
+        order.external_order_id,
+        order.tracking_number,
+        safe_tracking_url(order.tracking_url),
     )
 
 

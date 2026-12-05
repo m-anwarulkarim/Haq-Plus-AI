@@ -12,7 +12,7 @@ import re
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import String, cast, func, or_, select, update
+from sqlalchemy import ColumnElement, String, cast, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
@@ -147,6 +147,15 @@ def _is_own_chat_order(order: Order, ctx: LookupContext) -> bool:
     return order.source == "chat" and order.customer_ref == ctx.customer_ref
 
 
+def own_chat_orders_filter(tenant_id: uuid.UUID, customer_ref: str) -> tuple[ColumnElement[bool], ...]:
+    """SQL form of `_is_own_chat_order`: orders placed through chat by this browser id (no proof needed)."""
+    return (
+        Order.tenant_id == tenant_id,
+        Order.source == "chat",
+        Order.customer_ref == customer_ref,
+    )
+
+
 async def _find_order(session: AsyncSession, ctx: LookupContext, reference: str) -> Order | None:
     """The tenant's order for a reference or store order number; ambiguous matches count as none."""
     ref = reference.strip().lstrip("#").strip()[:200]
@@ -245,11 +254,7 @@ async def list_my_orders(ctx: LookupContext, phone: str | None = None, email: st
             own = list(
                 await session.scalars(
                     select(Order)
-                    .where(
-                        Order.tenant_id == ctx.tenant_id,
-                        Order.source == "chat",
-                        Order.customer_ref == ctx.customer_ref,
-                    )
+                    .where(*own_chat_orders_filter(ctx.tenant_id, ctx.customer_ref))
                     .options(selectinload(Order.items))
                     .order_by(Order.created_at.desc())
                     .limit(MAX_LISTED)
