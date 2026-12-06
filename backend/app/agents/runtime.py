@@ -62,9 +62,9 @@ def _build_model(name: str, *, ollama_base_url: str | None = None) -> NamedModel
     if provider == "ollama":
         if ollama_base_url:
             options["base_url"] = ollama_base_url
-        options["num_predict"] = 1024
+        options["num_predict"] = 2500
     else:
-        options["max_tokens"] = 1024
+        options["max_tokens"] = 2500
     try:
         return NamedModel(name, init_chat_model(name, temperature=0.2, **options))
     except Exception:
