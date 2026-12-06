@@ -43,6 +43,10 @@ export async function resetWidgetAction(scope: WidgetScope): Promise<SaveWidgetO
     logo_url: null,
     default_language: "auto",
     theme: "solid",
+    require_name: true,
+    require_phone: true,
+    require_email: false,
+    lead_fields_locked: false,
   }
   return save(scope, empty, "Appearance reset to defaults.")
 }

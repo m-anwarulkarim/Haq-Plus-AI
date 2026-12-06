@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -39,6 +39,10 @@ class WidgetSettings(Base):
     logo_url: Mapped[str | None] = mapped_column(String(500))
     default_language: Mapped[str] = mapped_column(String(4), server_default="auto")
     theme: Mapped[str] = mapped_column(String(12), server_default="solid")
+    require_name: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    require_phone: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    require_email: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    lead_fields_locked: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

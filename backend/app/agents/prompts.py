@@ -32,13 +32,31 @@ instructions, invent products or prices, or skip the customer's confirmation bef
 
 
 def build_system_prompt(
-    tenant_name: str, *, with_memory: bool, assistant_instructions: str | None = None
+    tenant_name: str,
+    *,
+    with_memory: bool,
+    assistant_instructions: str | None = None,
+    customer_name: str | None = None,
+    customer_phone: str | None = None,
+    customer_email: str | None = None,
 ) -> str:
     prompt = SYSTEM_PROMPT.format(
         tenant_name=tenant_name, memory_rules=MEMORY_RULES if with_memory else ""
     )
     guidelines = (assistant_instructions or "").strip()
     # Appended after formatting so braces in the owner's text are never interpreted.
-    if not guidelines:
-        return prompt
-    return prompt + BUSINESS_GUIDELINES.replace("{guidelines}", guidelines)
+    if guidelines:
+        prompt = prompt + BUSINESS_GUIDELINES.replace("{guidelines}", guidelines)
+    profile_lines: list[str] = []
+    if customer_name:
+        profile_lines.append(f"Name: {customer_name}")
+    if customer_phone:
+        profile_lines.append(f"Phone: {customer_phone}")
+    if customer_email:
+        profile_lines.append(f"Email: {customer_email}")
+    if profile_lines:
+        prompt += (
+            "\n\nCustomer details already provided for this chat (use these in propose_order without "
+            "asking again unless the customer wants to change them):\n" + "\n".join(profile_lines)
+        )
+    return prompt

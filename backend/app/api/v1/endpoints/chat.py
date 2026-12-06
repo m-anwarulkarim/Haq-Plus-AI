@@ -37,6 +37,7 @@ async def chat(
         customer_ref=body.customer_ref,
         conversation_id=body.conversation_id,
         message=body.message,
+        customer_profile=body.customer_profile.model_dump() if body.customer_profile else None,
     )
 
 

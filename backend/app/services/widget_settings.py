@@ -11,6 +11,7 @@ from app.schemas.widget import (
     WidgetColors,
     WidgetDefaults,
     WidgetGreeting,
+    WidgetLeadFields,
     WidgetSettingsIn,
     WidgetSettingsOut,
 )
@@ -33,6 +34,10 @@ EDITABLE_FIELDS = (
     "logo_url",
     "default_language",
     "theme",
+    "require_name",
+    "require_phone",
+    "require_email",
+    "lead_fields_locked",
 )
 FIELD_DEFAULTS: dict[str, Any] = {
     "primary_color": DEFAULT_PRIMARY,
@@ -40,6 +45,10 @@ FIELD_DEFAULTS: dict[str, Any] = {
     "position": "right",
     "default_language": "auto",
     "theme": "solid",
+    "require_name": True,
+    "require_phone": True,
+    "require_email": False,
+    "lead_fields_locked": False,
 }
 
 
@@ -51,10 +60,11 @@ def _defaults(tenant: Tenant) -> WidgetDefaults:
 
 def _values(row: WidgetSettings | None) -> dict[str, Any]:
     """Editable values with the fixed defaults filled in; free texts stay None when unset."""
-    return {
-        field: (getattr(row, field) if row is not None else None) or FIELD_DEFAULTS.get(field)
-        for field in EDITABLE_FIELDS
-    }
+    out: dict[str, Any] = {}
+    for field in EDITABLE_FIELDS:
+        val = getattr(row, field) if row is not None else None
+        out[field] = val if val is not None else FIELD_DEFAULTS.get(field)
+    return out
 
 
 async def _tenant(session: AsyncSession, tenant_id: uuid.UUID) -> Tenant:
@@ -101,6 +111,11 @@ def public_config(tenant: Tenant, row: WidgetSettings | None) -> PublicWidgetCon
         default_language=values["default_language"],
         theme=values["theme"],
         colors=WidgetColors(primary=values["primary_color"], accent=values["accent_color"]),
+        lead_fields=WidgetLeadFields(
+            require_name=bool(values["require_name"]),
+            require_phone=bool(values["require_phone"]),
+            require_email=bool(values["require_email"]),
+        ),
         chat_enabled=tenant.chat_enabled,
         image_search_enabled=tenant.chat_enabled and tenant.image_search_enabled,
     )
@@ -121,8 +136,15 @@ async def replace_settings(
     if row is None:
         row = WidgetSettings(tenant_id=tenant_id)
         session.add(row)
+    locked_by_admin = not audited and row is not None and bool(row.lead_fields_locked)
+    lead_fields = {"require_name", "require_phone", "require_email", "lead_fields_locked"}
     for field in EDITABLE_FIELDS:
-        setattr(row, field, getattr(data, field) or FIELD_DEFAULTS.get(field))
+        if field in lead_fields and locked_by_admin:
+            continue
+        if field == "lead_fields_locked" and not audited:
+            continue
+        val = getattr(data, field)
+        setattr(row, field, val if val is not None else FIELD_DEFAULTS.get(field))
     after = _values(row)
     diff = audit.changes(before, after, EDITABLE_FIELDS)
     if audited and diff:

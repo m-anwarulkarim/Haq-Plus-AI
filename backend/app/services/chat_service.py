@@ -179,6 +179,7 @@ async def run_turn(
     customer_ref: str,
     conversation_id: uuid.UUID | None,
     message: str,
+    customer_profile: dict[str, str | None] | None = None,
 ) -> ChatResult:
     tenant = await session.get(Tenant, tenant_id)
     if tenant is None:
@@ -190,6 +191,16 @@ async def run_turn(
         ollama_base_url=llm_cfg.ollama_base_url,
     )
     conversation = await _load_or_create_conversation(session, tenant_id, customer_ref, conversation_id)
+    if customer_profile:
+        if name := (customer_profile.get("name") or "").strip():
+            conversation.customer_name = name[:120]
+        if phone := (customer_profile.get("phone") or "").strip():
+            conversation.customer_phone = phone[:40]
+        if email := (customer_profile.get("email") or "").strip():
+            conversation.customer_email = email[:160]
+    customer_name = conversation.customer_name
+    customer_phone = conversation.customer_phone
+    customer_email = conversation.customer_email
     await session.commit()  # free the pooled connection before the (slow) LLM call
 
     deps = AgentDeps(
@@ -200,6 +211,9 @@ async def run_turn(
         session_factory=SessionFactory,
         llm=llm,
         assistant_instructions=tenant.assistant_instructions,
+        customer_name=customer_name,
+        customer_phone=customer_phone,
+        customer_email=customer_email,
     )
     async with _turn_lock(conversation.id):
         final = await _invoke_agent(deps, runtime, message)

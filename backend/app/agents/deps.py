@@ -17,3 +17,6 @@ class AgentDeps:
     session_factory: async_sessionmaker[AsyncSession]
     llm: ChatLlm
     assistant_instructions: str | None = None
+    customer_name: str | None = None
+    customer_phone: str | None = None
+    customer_email: str | None = None

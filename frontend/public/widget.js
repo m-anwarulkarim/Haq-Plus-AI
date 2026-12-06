@@ -47,7 +47,8 @@
       newChat: "New chat", newConversation: "Start new conversation", typing: "Assistant is typing",
       greeting: "Hi! Ask me about products or place an order.",
       order: "Order", orderNumber: "Order number", reference: "Reference", status: "Status", total: "Total",
-      orderNow: "Select & Order", outOfStock: "Out of stock", inStock: "In stock", orderPrompt: "I want to order {name}",
+      orderNow: "Select & Order", outOfStock: "Out of stock", inStock: "In stock", orderPrompt: "I'd like to select {name} to ask about or order it.",
+      leadTitle: "Start chatting", leadSub: "Please enter your details to continue.", leadName: "Your name", leadNamePh: "e.g. Anwarul Karim", leadPhone: "Mobile number", leadPhonePh: "e.g. 017XXXXXXXX", leadEmail: "Gmail / Email", leadEmailPh: "e.g. name@gmail.com", leadStart: "Start chat", leadErrName: "Please enter your name.", leadErrPhone: "Please enter a valid mobile number.", leadErrEmail: "Please enter a valid email address.",
       orderTitle: "Order #{n}", track: "Track order", trackingNo: "Tracking no.", copy: "Copy", copied: "Copied",
       newUpdate: "new order update", dropHere: "Drop your image here", pasted: "Pasted image",
       processing: "Preparing image...", imageAttached: "Image attached",
@@ -83,7 +84,8 @@
       newChat: "নতুন চ্যাট", newConversation: "নতুন কথোপকথন শুরু করুন", typing: "সহকারী লিখছে",
       greeting: "হ্যালো! পণ্য সম্পর্কে জিজ্ঞাসা করুন বা অর্ডার দিন।",
       order: "অর্ডার", orderNumber: "অর্ডার নম্বর", reference: "রেফারেন্স", status: "অবস্থা", total: "মোট",
-      orderNow: "সিলেক্ট ও অর্ডার", outOfStock: "স্টক নেই", inStock: "স্টকে আছে", orderPrompt: "আমি এটি অর্ডার করতে চাই: {name}",
+      orderNow: "সিলেক্ট করুন", outOfStock: "স্টক নেই", inStock: "স্টকে আছে", orderPrompt: "আমি এটি সিলেক্ট করছি (বিস্তারিত জানতে বা অর্ডার করতে চাই): {name}",
+      leadTitle: "চ্যাট শুরু করুন", leadSub: "কথা শুরু করতে আপনার তথ্য দিন।", leadName: "আপনার নাম", leadNamePh: "যেমন: আনোয়ারুল করিম", leadPhone: "মোবাইল নম্বর", leadPhonePh: "যেমন: 017XXXXXXXX", leadEmail: "জিমেইল / ইমেইল", leadEmailPh: "যেমন: name@gmail.com", leadStart: "চ্যাট শুরু করুন", leadErrName: "অনুগ্রহ করে আপনার নাম লিখুন।", leadErrPhone: "অনুগ্রহ করে সঠিক মোবাইল নম্বর দিন।", leadErrEmail: "অনুগ্রহ করে সঠিক ইমেইল দিন।",
       orderTitle: "অর্ডার #{n}", track: "অর্ডার ট্র্যাক করুন", trackingNo: "ট্র্যাকিং নম্বর", copy: "কপি", copied: "কপি হয়েছে",
       newUpdate: "অর্ডারের নতুন খবর", dropHere: "ছবিটি এখানে ছাড়ুন", pasted: "পেস্ট করা ছবি",
       processing: "ছবি তৈরি হচ্ছে...", imageAttached: "ছবি যুক্ত হয়েছে",
@@ -294,13 +296,13 @@
     ".trk button{min-height:44px;padding:0 12px;border:1px solid #d1d5db;border-radius:10px;background:#f9fafb;cursor:pointer;font-size:13px}",
     ".track{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;min-height:44px;padding:0 14px;border-radius:12px;background:var(--hq-surface);color:var(--hq-on-primary);font-weight:700;text-decoration:none;box-shadow:0 4px 12px -4px rgba(15,23,42,.4)}",
     ".track:hover{filter:brightness(1.06)}",
-    /* product search cards (compact horizontal strip) */
-    ".pgrid{align-self:stretch;display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;padding:4px 2px 8px;scroll-snap-type:x proximity;scrollbar-width:thin}",
+    /* product search cards (compact responsive horizontal strip) */
+    ".pgrid{flex:none;align-self:stretch;width:100%;box-sizing:border-box;display:flex;flex-wrap:nowrap;align-items:stretch;gap:8px;overflow-x:auto;overflow-y:hidden;padding:4px 2px 10px;scroll-snap-type:x proximity;scrollbar-width:thin}",
     ".pgrid::-webkit-scrollbar{height:6px}",
     ".pgrid::-webkit-scrollbar-thumb{background:rgba(15,23,42,.22);border-radius:999px}",
-    ".pcard{flex:0 0 156px;scroll-snap-align:start;display:flex;flex-direction:column;background:#fff;border:1px solid rgba(15,23,42,.12);border-radius:14px;overflow:hidden;box-shadow:0 4px 12px -8px rgba(15,23,42,.3)}",
-    ".pcard-img{width:100%;height:92px;object-fit:cover;background:#f3f4f6;display:block}",
-    ".pcard-body{display:flex;flex-direction:column;gap:4px;padding:8px;flex:1}",
+    ".pcard{flex:0 0 clamp(148px,46%,172px);min-width:148px;scroll-snap-align:start;display:flex;flex-direction:column;background:#fff;border:1px solid rgba(15,23,42,.12);border-radius:14px;overflow:hidden;box-shadow:0 4px 12px -8px rgba(15,23,42,.3)}",
+    ".pcard-img{width:100%;height:88px;flex:none;object-fit:cover;background:#f3f4f6;display:block}",
+    ".pcard-body{display:flex;flex-direction:column;gap:4px;padding:8px;flex:1 1 auto}",
     ".pcard-name{font-size:12.5px;font-weight:700;line-height:1.25;color:#111827;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
     ".pcard-price{display:flex;align-items:baseline;gap:4px;font-size:13px;font-weight:700;color:var(--hq-ink,#1d4ed8)}",
     ".pcard-old{font-size:11px;font-weight:500;color:#9ca3af;text-decoration:line-through}",
@@ -312,6 +314,20 @@
     ".pcard-btn{margin-top:auto;min-height:32px;padding:4px 8px;border:0;border-radius:8px;background:var(--hq-surface);color:var(--hq-on-primary);font-size:12px;font-weight:700;cursor:pointer}",
     ".pcard-btn:hover:not(:disabled){filter:brightness(1.06)}",
     ".pcard-btn:disabled{opacity:.45;cursor:not-allowed}",
+    /* pre-chat customer info gate */
+    ".lead{flex:1;overflow-y:auto;padding:18px 16px;display:flex;flex-direction:column;justify-content:center;gap:12px;background:#f8fafc}",
+    ".lead[hidden],.log[hidden],.form[hidden]{display:none}",
+    ".lead-card{background:#fff;border:1px solid rgba(15,23,42,.1);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 20px -12px rgba(15,23,42,.25)}",
+    ".lead-card h3{margin:0;font-size:16px;font-weight:700;color:#111827}",
+    ".lead-card p{margin:0;font-size:13px;color:#4b5563}",
+    ".lead-field{display:flex;flex-direction:column;gap:4px}",
+    ".lead-field label{font-size:12.5px;font-weight:600;color:#374151}",
+    ".lead-field input{height:40px;padding:0 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;background:#fff;color:#111827}",
+    ".lead-field input:focus{border-color:var(--hq-focus);outline:none}",
+    ".lead-err{margin:0;font-size:12.5px;color:#b91c1c;font-weight:600}",
+    ".lead-err[hidden]{display:none}",
+    ".lead-submit{height:42px;border:0;border-radius:12px;background:var(--hq-surface);color:var(--hq-on-primary);font-size:14px;font-weight:700;cursor:pointer;margin-top:4px}",
+    ".lead-submit:hover{filter:brightness(1.06)}",
     ".typing{align-self:flex-start;display:flex;gap:4px;padding:11px 15px;background:#fff;border:1px solid rgba(15,23,42,.08);border-radius:18px}",
     ".typing[hidden]{display:none}",
     ".typing i{width:7px;height:7px;border-radius:50%;background:var(--hq-primary);animation:blink 1.2s infinite}",
@@ -376,7 +392,16 @@
     try {
       var saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
       if (saved && /^[A-Za-z0-9_-]{16,100}$/.test(saved.customer_ref || "")) {
-        return { customer_ref: saved.customer_ref, conversation_id: saved.conversation_id || null };
+        var prof = saved.profile && typeof saved.profile === "object" ? saved.profile : null;
+        return {
+          customer_ref: saved.customer_ref,
+          conversation_id: saved.conversation_id || null,
+          profile: prof ? {
+            name: typeof prof.name === "string" ? prof.name : "",
+            phone: typeof prof.phone === "string" ? prof.phone : "",
+            email: typeof prof.email === "string" ? prof.email : ""
+          } : null
+        };
       }
     } catch { /* corrupt or unavailable storage: start fresh */ }
     saveState(fallback);
@@ -445,9 +470,24 @@
   var input = h("textarea", { rows: "1", maxlength: "2000" });
   var sendBtn = h("button", { "class": "submit", type: "submit" });
   var form = h("form", { "class": "form" }, [fileInput, attachBtn, input, sendBtn]);
+  var leadTitleEl = h("h3");
+  var leadSubEl = h("p");
+  var leadNameLbl = h("label", { "for": "hq-lead-name" });
+  var leadNameIn = h("input", { id: "hq-lead-name", type: "text", maxlength: "120", autocomplete: "name" });
+  var leadNameWrap = h("div", { "class": "lead-field" }, [leadNameLbl, leadNameIn]);
+  var leadPhoneLbl = h("label", { "for": "hq-lead-phone" });
+  var leadPhoneIn = h("input", { id: "hq-lead-phone", type: "tel", maxlength: "40", autocomplete: "tel" });
+  var leadPhoneWrap = h("div", { "class": "lead-field" }, [leadPhoneLbl, leadPhoneIn]);
+  var leadEmailLbl = h("label", { "for": "hq-lead-email" });
+  var leadEmailIn = h("input", { id: "hq-lead-email", type: "email", maxlength: "160", autocomplete: "email" });
+  var leadEmailWrap = h("div", { "class": "lead-field" }, [leadEmailLbl, leadEmailIn]);
+  var leadErr = h("p", { "class": "lead-err", hidden: "" });
+  var leadSubmitBtn = h("button", { type: "submit", "class": "lead-submit" });
+  var leadForm = h("form", { "class": "lead-card", novalidate: "" }, [leadTitleEl, leadSubEl, leadNameWrap, leadPhoneWrap, leadEmailWrap, leadErr, leadSubmitBtn]);
+  var leadGate = h("div", { "class": "lead", hidden: "" }, [leadForm]);
   var head = h("div", { "class": "head" }, [avatar, h("div", { "class": "htext" }, [title, online]), newChatBtn, closeBtn]);
   var dropOverlay = h("div", { "class": "drop", hidden: "", "aria-hidden": "true" });
-  var panel = h("div", { "class": "panel", id: "panel", role: "dialog", "aria-labelledby": "title", hidden: "" }, [head, log, chip, form, dropOverlay]);
+  var panel = h("div", { "class": "panel", id: "panel", role: "dialog", "aria-labelledby": "title", hidden: "" }, [head, leadGate, log, chip, form, dropOverlay]);
 
   wrap.appendChild(style); wrap.appendChild(launcher); wrap.appendChild(panel);
   root.appendChild(wrap);
@@ -496,8 +536,18 @@
     input.setAttribute("aria-label", t("placeholder"));
     dropOverlay.textContent = t("dropHere");
     if (cooldownLeft > 0) renderCooldown(); else sendBtn.textContent = t("send");
+    leadTitleEl.textContent = t("leadTitle");
+    leadSubEl.textContent = t("leadSub");
+    leadNameLbl.textContent = t("leadName");
+    leadNameIn.setAttribute("placeholder", t("leadNamePh"));
+    leadPhoneLbl.textContent = t("leadPhone");
+    leadPhoneIn.setAttribute("placeholder", t("leadPhonePh"));
+    leadEmailLbl.textContent = t("leadEmail");
+    leadEmailIn.setAttribute("placeholder", t("leadEmailPh"));
+    leadSubmitBtn.textContent = t("leadStart");
     refreshGreeting();
     refreshLauncherLabel();
+    syncLeadGate();
     if (config.logo_url && avatar.firstChild && avatar.firstChild.tagName === "IMG") avatar.firstChild.setAttribute("alt", displayTitle());
     if (pendingImage) renderChip();
   }
@@ -505,6 +555,62 @@
   function refreshGreeting() {
     if (greetingEl && greetingEl.parentNode === log) greetingEl.textContent = greetingText();
   }
+  function leadFieldsConfig() {
+    var lf = config && config.lead_fields;
+    if (lf && typeof lf === "object") {
+      return {
+        require_name: lf.require_name !== false,
+        require_phone: lf.require_phone !== false,
+        require_email: lf.require_email === true
+      };
+    }
+    return { require_name: true, require_phone: true, require_email: false };
+  }
+  function needsLeadGate() {
+    var lf = leadFieldsConfig();
+    var p = state.profile || {};
+    if (lf.require_name && !String(p.name || "").trim()) return true;
+    if (lf.require_phone && !String(p.phone || "").trim()) return true;
+    if (lf.require_email && !String(p.email || "").trim()) return true;
+    return false;
+  }
+  function syncLeadGate() {
+    var lf = leadFieldsConfig();
+    leadNameWrap.hidden = !lf.require_name;
+    leadPhoneWrap.hidden = !lf.require_phone;
+    leadEmailWrap.hidden = !lf.require_email;
+    var p = state.profile || {};
+    if (!leadNameIn.value && p.name) leadNameIn.value = p.name;
+    if (!leadPhoneIn.value && p.phone) leadPhoneIn.value = p.phone;
+    if (!leadEmailIn.value && p.email) leadEmailIn.value = p.email;
+    var gated = needsLeadGate();
+    leadGate.hidden = !gated;
+    log.hidden = gated;
+    form.hidden = gated;
+    if (gated) chip.hidden = true;
+    else if (pendingImage) chip.hidden = false;
+  }
+  leadForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var lf = leadFieldsConfig();
+    var name = leadNameIn.value.trim();
+    var phone = leadPhoneIn.value.trim();
+    var email = leadEmailIn.value.trim();
+    if (lf.require_name && !name) { leadErr.textContent = t("leadErrName"); leadErr.hidden = false; leadNameIn.focus(); return; }
+    if (lf.require_phone && !/^[+\d][\d\s-]{6,20}$/.test(phone)) { leadErr.textContent = t("leadErrPhone"); leadErr.hidden = false; leadPhoneIn.focus(); return; }
+    if (lf.require_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { leadErr.textContent = t("leadErrEmail"); leadErr.hidden = false; leadEmailIn.focus(); return; }
+    leadErr.hidden = true;
+    state.profile = {
+      name: name || (state.profile && state.profile.name) || "",
+      phone: phone || (state.profile && state.profile.phone) || "",
+      email: email || (state.profile && state.profile.email) || ""
+    };
+    saveState(state);
+    syncLeadGate();
+    if (!log.querySelector(".msg, .card")) greet();
+    input.focus();
+  });
+
   function applyConfig() {
     var primary = config.colors.primary, accent = config.colors.accent;
     var isGradient = config.theme === "gradient";
@@ -949,7 +1055,7 @@
     stopCooldown();
     if (activeController) activeController.abort();
     setBusy(false);
-    state = { customer_ref: state.customer_ref, conversation_id: null };
+    state = { customer_ref: state.customer_ref, conversation_id: null, profile: state.profile || null };
     saveState(state);
     cards = {};
     while (log.firstChild) log.removeChild(log.firstChild);
@@ -969,6 +1075,13 @@
     }
     var payload = { message: value, customer_ref: state.customer_ref };
     if (state.conversation_id) payload.conversation_id = state.conversation_id;
+    if (state.profile && (state.profile.name || state.profile.phone || state.profile.email)) {
+      payload.customer_profile = {
+        name: state.profile.name || null,
+        phone: state.profile.phone || null,
+        email: state.profile.email || null
+      };
+    }
     return {
       url: API_URL + "/api/v1/chat",
       init: { method: "POST", body: JSON.stringify(payload), headers: { "X-Public-Key": PUBLIC_KEY, "Content-Type": "application/json" } }
@@ -1137,10 +1250,13 @@
   function openPanel() {
     panel.hidden = false;
     launcher.setAttribute("aria-expanded", "true");
-    if (!log.querySelector(".msg, .card")) greet();
+    syncLeadGate();
+    if (!needsLeadGate()) {
+      if (!log.querySelector(".msg, .card")) greet();
+      input.focus();
+    }
     flushUnseen();
     refreshLauncherLabel();
-    input.focus();
     wakePolling();
   }
   function closePanel() {

@@ -24,6 +24,10 @@ export type WidgetDraft = {
   logo_url: string
   default_language: WidgetLanguage
   theme: WidgetTheme
+  require_name: boolean
+  require_phone: boolean
+  require_email: boolean
+  lead_fields_locked: boolean
 }
 
 /** `PUT` body: null resets a field to its default. */
@@ -38,6 +42,10 @@ export type WidgetSettingsIn = {
   logo_url: string | null
   default_language: WidgetLanguage
   theme: WidgetTheme
+  require_name: boolean
+  require_phone: boolean
+  require_email: boolean
+  lead_fields_locked?: boolean
 }
 
 export type WidgetDefaults = {
@@ -58,6 +66,10 @@ export type WidgetSettingsOut = {
   logo_url: string | null
   default_language: WidgetLanguage
   theme: WidgetTheme
+  require_name: boolean
+  require_phone: boolean
+  require_email: boolean
+  lead_fields_locked: boolean
   updated_at: string | null
   warnings: string[]
   defaults: WidgetDefaults

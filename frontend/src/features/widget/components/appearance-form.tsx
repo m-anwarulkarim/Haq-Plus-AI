@@ -226,6 +226,63 @@ export function AppearanceForm({ scope, initial }: AppearanceFormProps) {
           </CardContent>
         </Card>
 
+        <Card>
+          <CardHeader>
+            <CardTitle>Pre-chat customer info</CardTitle>
+            <CardDescription>
+              Ask visitors for their details before starting a chat. Saved once so the AI does not ask again at checkout.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {scope.kind !== "admin" && saved.lead_fields_locked ? (
+              <p className="text-xs font-medium text-amber-600">
+                These fields are locked by the platform admin for this store.
+              </p>
+            ) : null}
+            <label className="flex items-center gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={draft.require_name}
+                disabled={scope.kind !== "admin" && saved.lead_fields_locked}
+                onChange={(e) => patch({ require_name: e.target.checked })}
+                className="size-4 accent-primary"
+              />
+              <span>Require Name (নাম)</span>
+            </label>
+            <label className="flex items-center gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={draft.require_phone}
+                disabled={scope.kind !== "admin" && saved.lead_fields_locked}
+                onChange={(e) => patch({ require_phone: e.target.checked })}
+                className="size-4 accent-primary"
+              />
+              <span>Require Mobile Number (মোবাইল নম্বর)</span>
+            </label>
+            <label className="flex items-center gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={draft.require_email}
+                disabled={scope.kind !== "admin" && saved.lead_fields_locked}
+                onChange={(e) => patch({ require_email: e.target.checked })}
+                className="size-4 accent-primary"
+              />
+              <span>Require Gmail / Email (জিমেইল)</span>
+            </label>
+            {scope.kind === "admin" ? (
+              <label className="mt-1 flex items-center gap-2.5 border-t pt-3 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={draft.lead_fields_locked}
+                  onChange={(e) => patch({ lead_fields_locked: e.target.checked })}
+                  className="size-4 accent-primary"
+                />
+                <span>Lock for store owner (prevent tenant from changing these)</span>
+              </label>
+            ) : null}
+          </CardContent>
+        </Card>
+
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" onClick={save} disabled={pending}>
             {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Save aria-hidden />}

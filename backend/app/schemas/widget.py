@@ -53,6 +53,10 @@ class WidgetSettingsIn(BaseModel):
     logo_url: str | None = Field(default=None, max_length=MAX_LOGO_URL, description="https:// only")
     default_language: Language | None = None
     theme: Theme | None = None
+    require_name: bool | None = None
+    require_phone: bool | None = None
+    require_email: bool | None = None
+    lead_fields_locked: bool | None = None
 
     @field_validator("title", "greeting_en", "greeting_bn", "launcher_label", mode="before")
     @classmethod
@@ -99,6 +103,10 @@ class WidgetSettingsOut(BaseModel):
     logo_url: str | None
     default_language: Language
     theme: Theme
+    require_name: bool
+    require_phone: bool
+    require_email: bool
+    lead_fields_locked: bool
     updated_at: datetime | None
     warnings: list[str]
     defaults: WidgetDefaults
@@ -114,6 +122,12 @@ class WidgetColors(BaseModel):
     accent: str
 
 
+class WidgetLeadFields(BaseModel):
+    require_name: bool
+    require_phone: bool
+    require_email: bool
+
+
 class PublicWidgetConfig(BaseModel):
     """Everything the storefront widget may know; nothing private, no ids."""
 
@@ -125,5 +139,6 @@ class PublicWidgetConfig(BaseModel):
     default_language: Language
     theme: Theme
     colors: WidgetColors
+    lead_fields: WidgetLeadFields
     chat_enabled: bool
     image_search_enabled: bool

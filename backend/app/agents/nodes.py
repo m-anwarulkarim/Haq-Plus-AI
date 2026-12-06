@@ -78,6 +78,9 @@ def make_assistant(deps: AgentDeps, tools: list[BaseTool], *, with_memory: bool)
             deps.tenant_name,
             with_memory=with_memory,
             assistant_instructions=deps.assistant_instructions,
+            customer_name=deps.customer_name,
+            customer_phone=deps.customer_phone,
+            customer_email=deps.customer_email,
         )
     )
 

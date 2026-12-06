@@ -13,6 +13,10 @@ export function draftFromSaved(saved: WidgetSettingsOut): WidgetDraft {
     logo_url: saved.logo_url ?? "",
     default_language: saved.default_language,
     theme: saved.theme,
+    require_name: saved.require_name ?? true,
+    require_phone: saved.require_phone ?? true,
+    require_email: saved.require_email ?? false,
+    lead_fields_locked: saved.lead_fields_locked ?? false,
   }
 }
 
@@ -34,6 +38,10 @@ export function draftToPayload(draft: WidgetDraft): WidgetSettingsIn {
     logo_url: orNull(draft.logo_url),
     default_language: draft.default_language,
     theme: draft.theme,
+    require_name: draft.require_name,
+    require_phone: draft.require_phone,
+    require_email: draft.require_email,
+    lead_fields_locked: draft.lead_fields_locked,
   }
 }
 

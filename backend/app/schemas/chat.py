@@ -10,10 +10,17 @@ CUSTOMER_REF_PATTERN = r"^[A-Za-z0-9_-]{16,100}$"
 CustomerRef = Annotated[str, StringConstraints(pattern=CUSTOMER_REF_PATTERN)]
 
 
+class CustomerProfileIn(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] | None = None
+    phone: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)] | None = None
+    email: Annotated[str, StringConstraints(strip_whitespace=True, max_length=160)] | None = None
+
+
 class ChatRequest(BaseModel):
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
     customer_ref: CustomerRef
     conversation_id: uuid.UUID | None = None
+    customer_profile: CustomerProfileIn | None = None
 
 
 class OrderOutcome(BaseModel):
