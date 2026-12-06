@@ -4,6 +4,7 @@ from app.api.v1.endpoints import (
     access,
     admin,
     analytics,
+    calls,
     chat,
     chat_image,
     health,
@@ -26,6 +27,7 @@ api_router.include_router(integrations_orders.router)
 api_router.include_router(webhooks.router)
 api_router.include_router(products.router)
 api_router.include_router(chat.router)
+api_router.include_router(calls.router)
 api_router.include_router(chat_image.router)
 api_router.include_router(orders.router)
 api_router.include_router(analytics.router)

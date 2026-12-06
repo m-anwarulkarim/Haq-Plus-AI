@@ -48,6 +48,9 @@ services:
       ENVIRONMENT: production
       OPEN_ACCESS: "false"
       ALLOW_PRIVATE_INTEGRATION_URLS: "false"
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
     volumes:
       - modelcache:/home/appuser/.cache/fastembed
     depends_on:
@@ -84,6 +87,24 @@ services:
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-13001}:3000"
     mem_limit: 600m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  # Optional portable LiveKit media server: start with `--profile livekit` on a fresh dedicated VPS.
+  # On a shared VPS that already runs LiveKit, leave this profile off and set LIVEKIT_* in .env.
+  livekit:
+    image: livekit/livekit-server:latest
+    profiles: ["livekit"]
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml
+    volumes:
+      - ./deploy/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "127.0.0.1:7880:7880"
+      - "7881:7881/tcp"
+      - "50000-50100:50000-50100/udp"
+    mem_limit: 512m
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }

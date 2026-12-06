@@ -1,5 +1,6 @@
 from app.models.api_key import ApiKey
 from app.models.audit_log import AuditLog
+from app.models.call_session import CallSession
 from app.models.category import Category, ProductCategory
 from app.models.conversation import Conversation
 from app.models.integration import Integration
@@ -16,6 +17,7 @@ from app.models.widget_settings import WidgetSettings
 __all__ = [
     "ApiKey",
     "AuditLog",
+    "CallSession",
     "Category",
     "Conversation",
     "Integration",

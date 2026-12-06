@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     pii_maintenance_interval_hours: int = 24
     open_access: bool = False
     admin_secret: str | None = None
+    livekit_url: str = ""
+    livekit_api_key: str = ""
+    livekit_api_secret: str = ""
 
     @field_validator("llm_fallback_models", mode="before")
     @classmethod

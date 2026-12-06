@@ -1,0 +1,13 @@
+# Portable LiveKit configuration for running on any dedicated VPS with:
+#   docker compose -f docker-compose.prod.yml --profile livekit up -d
+# Copy to deploy/livekit.yaml and replace the API key/secret pair with random values.
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  use_external_ip: true
+keys:
+  replace_with_livekit_api_key: replace_with_livekit_api_secret
+logging:
+  level: info
