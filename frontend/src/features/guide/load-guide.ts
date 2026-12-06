@@ -56,8 +56,15 @@ export const GUIDE_PAGES: ReadonlyArray<GuidePageMeta> = [
     file: "06-web-push-wakeup.md",
   },
   {
-    slug: "vps-migration",
+    slug: "merchant-ai-suite",
     step: "07",
+    title: "Merchant Admin AI Suite",
+    summary: "1-Photo Product Listing + Background Cleanup, Order Parser, Landing Copy, COD Risk & Copilot APIs.",
+    file: "08-merchant-ai-suite.md",
+  },
+  {
+    slug: "vps-migration",
+    step: "08",
     title: "VPS Setup & Migration",
     summary: "Platform admin guide to deploy or move LiveKit, VAPID, and Docker to any VPS.",
     file: "07-vps-migration.md",

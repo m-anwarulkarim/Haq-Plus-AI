@@ -125,6 +125,7 @@ const toggleSchema = z.enum([
   "image_search_enabled",
   "live_call_enabled",
   "web_push_enabled",
+  "merchant_ai_enabled",
 ])
 const TOGGLE_MESSAGES = {
   is_active: ["Tenant suspended.", "Tenant reactivated."],
@@ -132,6 +133,7 @@ const TOGGLE_MESSAGES = {
   image_search_enabled: ["Image search disabled.", "Image search enabled."],
   live_call_enabled: ["Live voice calling disabled.", "Live voice calling enabled."],
   web_push_enabled: ["Web Push call wakeup disabled.", "Web Push call wakeup enabled."],
+  merchant_ai_enabled: ["Merchant Admin AI suite disabled.", "Merchant Admin AI suite enabled."],
 } as const
 
 export async function setTenantFlagAction(

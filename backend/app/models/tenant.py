@@ -36,6 +36,7 @@ class Tenant(Base):
     image_search_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     live_call_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     web_push_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    merchant_ai_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     assistant_instructions: Mapped[str | None] = mapped_column(Text)
     pii_retention_days: Mapped[int | None] = mapped_column(Integer)  # None = keep customer data
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

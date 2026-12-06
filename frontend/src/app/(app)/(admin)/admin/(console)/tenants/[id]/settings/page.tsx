@@ -38,6 +38,7 @@ export default async function TenantSettingsPage({ params }: PageProps<"/admin/t
             image_search_enabled: tenant.image_search_enabled,
             live_call_enabled: tenant.live_call_enabled ?? true,
             web_push_enabled: tenant.web_push_enabled ?? true,
+            merchant_ai_enabled: tenant.merchant_ai_enabled ?? true,
           }}
         />
       </Section>

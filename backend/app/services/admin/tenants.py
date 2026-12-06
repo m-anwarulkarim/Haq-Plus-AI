@@ -35,6 +35,7 @@ EDITABLE_FIELDS = (
     "image_search_enabled",
     "live_call_enabled",
     "web_push_enabled",
+    "merchant_ai_enabled",
     "assistant_instructions",
     "pii_retention_days",
 )

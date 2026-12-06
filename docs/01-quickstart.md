@@ -8,6 +8,7 @@ HaqPlus AI is a multi-tenant commerce intelligence and live communication platfo
 | **Visual Image Search** | `image_search_enabled` | Customers upload a product photo to find matching items in your catalog |
 | **Live Voice Calling** | `live_call_enabled` | Free browser-to-admin WebRTC voice calls (LiveKit) with real admin presence, call history, and 1-click admin-to-visitor callbacks |
 | **Web Push Wakeup** | `web_push_enabled` | Zero-Firebase VAPID Web Push notifications that wake locked mobile/desktop browsers within ~1 second when a call or callback arrives |
+| **Merchant Admin AI Suite** | `merchant_ai_enabled` | 8 server-to-server Admin AI APIs: 1-Photo Auto Product Listing + Background Cleanup, Paste-to-Order, Landing & Ad Copy, COD Risk, Recovery, Daily Brief, Review Reply & Admin Copilot |
 
 ---
 
@@ -48,3 +49,4 @@ Depending on which modules are enabled for a store, connect only what you need:
 | Storefront → HaqPlus | `POST /api/v1/calls/start`, `GET /api/v1/calls/visitor/poll` | `X-Public-Key: pk_...` | Live Call |
 | Store Backend → HaqPlus | `GET /api/v1/calls/incoming`, `POST /api/v1/calls/callback` | `Authorization: Bearer sk_...` | Live Call |
 | Storefront / Backend → HaqPlus | `GET /api/v1/push/config`, `POST /api/v1/push/subscribe` | `X-Public-Key` or `Bearer sk_...` | Web Push |
+| Store Backend → HaqPlus | `POST /api/v1/merchant-ai/*` (`product-from-photo`, `parse-order`, `landing-copy`, etc.) | `Authorization: Bearer sk_...` | Merchant AI Suite |

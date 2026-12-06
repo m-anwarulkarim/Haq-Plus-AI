@@ -21,6 +21,7 @@ type Flag =
   | "image_search_enabled"
   | "live_call_enabled"
   | "web_push_enabled"
+  | "merchant_ai_enabled"
 
 type FeatureSwitchesProps = {
   tenantId: string
@@ -53,6 +54,12 @@ const ROWS: ReadonlyArray<{ flag: Flag; label: string; description: string }> = 
     flag: "web_push_enabled",
     label: "Web Push call wakeup enabled",
     description: "Wakes locked mobile/desktop browsers via VAPID Web Push when a call or callback arrives.",
+  },
+  {
+    flag: "merchant_ai_enabled",
+    label: "Merchant Admin AI suite enabled",
+    description:
+      "Unlocks 1-Photo Auto Product Listing + Background Cleanup, Paste-to-Order, Landing & Ad Copy, COD Risk, Recovery, Daily Brief, Review Reply & Admin Copilot APIs.",
   },
 ]
 

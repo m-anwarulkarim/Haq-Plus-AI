@@ -33,6 +33,7 @@ export type TenantDetail = {
   image_search_enabled: boolean
   live_call_enabled: boolean
   web_push_enabled: boolean
+  merchant_ai_enabled: boolean
   assistant_instructions: string | null
   pii_retention_days: number | null
   created_at: string
@@ -78,6 +79,7 @@ export type TenantPatch = Partial<{
   image_search_enabled: boolean
   live_call_enabled: boolean
   web_push_enabled: boolean
+  merchant_ai_enabled: boolean
   assistant_instructions: string | null
   pii_retention_days: number | null
 }>

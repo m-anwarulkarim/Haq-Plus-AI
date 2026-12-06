@@ -25,6 +25,7 @@ class TenantContext:
     image_search_enabled: bool = True
     live_call_enabled: bool = True
     web_push_enabled: bool = True
+    merchant_ai_enabled: bool = True
 
 
 def _unauthorized() -> HTTPException:
@@ -44,6 +45,7 @@ def _context_for(tenant: Tenant | None, api_key_id: uuid.UUID | None) -> TenantC
         image_search_enabled=tenant.image_search_enabled,
         live_call_enabled=tenant.live_call_enabled,
         web_push_enabled=tenant.web_push_enabled,
+        merchant_ai_enabled=tenant.merchant_ai_enabled,
     )
 
 

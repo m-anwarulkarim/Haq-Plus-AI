@@ -22,6 +22,7 @@ NOT_NULLABLE = (
     "image_search_enabled",
     "live_call_enabled",
     "web_push_enabled",
+    "merchant_ai_enabled",
 )
 
 
@@ -42,6 +43,7 @@ class TenantUpdate(BaseModel):
     image_search_enabled: bool | None = None
     live_call_enabled: bool | None = None
     web_push_enabled: bool | None = None
+    merchant_ai_enabled: bool | None = None
     assistant_instructions: Instructions | None = None
     pii_retention_days: Annotated[int, Field(ge=30, le=3650)] | None = Field(
         default=None, description="Erase customer contact details of orders older than this; null keeps them."
@@ -68,6 +70,7 @@ class TenantOut(BaseModel):
     image_search_enabled: bool
     live_call_enabled: bool
     web_push_enabled: bool
+    merchant_ai_enabled: bool
     assistant_instructions: str | None
     pii_retention_days: int | None
     created_at: datetime

@@ -12,6 +12,7 @@ from app.api.v1.endpoints import (
     integrations_orders,
     integrations_webhook,
     me,
+    merchant_ai,
     orders,
     products,
     push,
@@ -30,6 +31,7 @@ api_router.include_router(products.router)
 api_router.include_router(chat.router)
 api_router.include_router(calls.router)
 api_router.include_router(push.router)
+api_router.include_router(merchant_ai.router)
 api_router.include_router(chat_image.router)
 api_router.include_router(orders.router)
 api_router.include_router(analytics.router)
