@@ -24,6 +24,8 @@ def variant_view(product: Product, variant: ProductVariant, *, detailed: bool = 
     }
     if variant.stock_quantity is not None:
         view["stock_quantity"] = variant.stock_quantity
+    if variant.image_url:
+        view["image_url"] = variant.image_url
     if detailed and variant.sku:
         view["sku"] = variant.sku
     return view
@@ -45,6 +47,7 @@ def product_view(
         "brand": product.brand,
         "price": str(product.price),
         "currency": product.currency,
+        "image_url": product.image_url,
         "availability": availability(product.in_stock, product.stock_quantity),
         "categories": category_names,
         "description": (product.description or "")[:description_limit],

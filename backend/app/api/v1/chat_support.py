@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.llm_resilience import LlmBusyError, LlmUnavailableError
 from app.agents.runtime import ChatRuntime, LlmNotConfiguredError
 from app.api import assistant_errors
-from app.schemas.chat import ChatResponse, OrderOutcome
+from app.schemas.chat import ChatResponse, OrderOutcome, ProductCardOut
 from app.services import chat_service
 
 logger = logging.getLogger(__name__)
@@ -49,4 +49,5 @@ async def run_chat_turn(
         conversation_id=result.conversation_id,
         reply=result.reply,
         order=OrderOutcome(**result.order) if result.order else None,
+        products=[ProductCardOut(**p) for p in result.products],
     )

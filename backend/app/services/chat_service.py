@@ -1,11 +1,12 @@
 import asyncio
+import json
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from weakref import WeakValueDictionary
 
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, RemoveMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, RemoveMessage, ToolMessage
 from langgraph.errors import GraphRecursionError
 from langgraph.graph import START
 from langgraph.graph.state import CompiledStateGraph
@@ -17,6 +18,7 @@ from app.agents.graph import build_order_graph
 from app.agents.runtime import ChatRuntime
 from app.db.session import SessionFactory
 from app.models import Conversation, Tenant
+from app.services.llm_settings_service import load_llm_config
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +39,7 @@ class ChatResult:
     conversation_id: uuid.UUID
     reply: str
     order: dict[str, Any] | None
+    products: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _turn_lock(conversation_id: uuid.UUID) -> asyncio.Lock:
@@ -68,6 +71,34 @@ def _reply_of(messages: list[BaseMessage]) -> str:
         ),
         "",
     )
+
+
+def _products_of(messages: list[BaseMessage], *, limit: int = 12) -> list[dict[str, Any]]:
+    """Unique product views returned by search/detail tools during the latest customer turn."""
+    last_human = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=-1)
+    seen: set[str] = set()
+    items: list[dict[str, Any]] = []
+    for msg in messages[last_human + 1 :]:
+        if not isinstance(msg, ToolMessage) or msg.name not in ("search_products", "get_product_details"):
+            continue
+        if not isinstance(msg.content, str):
+            continue
+        try:
+            parsed = json.loads(msg.content)
+        except (ValueError, TypeError):
+            continue
+        candidates = parsed if isinstance(parsed, list) else ([parsed] if isinstance(parsed, dict) else [])
+        for entry in candidates:
+            if not isinstance(entry, dict):
+                continue
+            pid = entry.get("product_id")
+            if not pid or pid in seen:
+                continue
+            seen.add(pid)
+            items.append(entry)
+            if len(items) >= limit:
+                return items
+    return items
 
 
 async def _load_or_create_conversation(
@@ -152,7 +183,12 @@ async def run_turn(
     tenant = await session.get(Tenant, tenant_id)
     if tenant is None:
         raise ConversationNotFoundError
-    llm = runtime.get_llm()
+    llm_cfg = await load_llm_config(session)
+    llm = runtime.get_llm(
+        llm_model=llm_cfg.llm_model,
+        llm_fallback_models=llm_cfg.llm_fallback_models,
+        ollama_base_url=llm_cfg.ollama_base_url,
+    )
     conversation = await _load_or_create_conversation(session, tenant_id, customer_ref, conversation_id)
     await session.commit()  # free the pooled connection before the (slow) LLM call
 
@@ -173,4 +209,5 @@ async def run_turn(
         conversation_id=conversation.id,
         reply=_reply_of(final["messages"]),
         order=final.get("order_result"),
+        products=_products_of(final["messages"]),
     )

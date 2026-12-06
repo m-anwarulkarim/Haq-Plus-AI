@@ -15,7 +15,7 @@ from app.models import Product
 from app.services import catalog_queries, product_service
 from app.services.order_service import MAX_QUANTITY
 
-SEARCH_LIMIT = 8
+SEARCH_LIMIT = 12
 CATEGORY_LIMIT = 50
 MAX_FILTER_PRICE = Decimal("9999999999.99")
 

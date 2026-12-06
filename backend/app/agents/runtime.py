@@ -56,10 +56,17 @@ def configured_llm_models(model: str, fallbacks: list[str]) -> list[str]:
     return usable
 
 
-def _build_model(name: str) -> NamedModel | None:
-    options = PROVIDER_CLIENT_OPTIONS.get(name.partition(":")[0], {})
+def _build_model(name: str, *, ollama_base_url: str | None = None) -> NamedModel | None:
+    provider = name.partition(":")[0]
+    options: dict[str, object] = dict(PROVIDER_CLIENT_OPTIONS.get(provider, {}))
+    if provider == "ollama":
+        if ollama_base_url:
+            options["base_url"] = ollama_base_url
+        options["num_predict"] = 1024
+    else:
+        options["max_tokens"] = 1024
     try:
-        return NamedModel(name, init_chat_model(name, temperature=0.2, max_tokens=1024, **options))
+        return NamedModel(name, init_chat_model(name, temperature=0.2, **options))
     except Exception:
         logger.exception("LLM model %s could not be created and is skipped", name)
         return None
@@ -70,18 +77,44 @@ class ChatRuntime:
     checkpointer: BaseCheckpointSaver
     store: BaseStore | None
     _llm: ChatLlm | None = field(default=None, repr=False)
+    _llm_signature: tuple[str, tuple[str, ...], str] | None = field(default=None, repr=False)
 
-    def get_llm(self) -> ChatLlm:
-        if self._llm is None:
-            settings = get_settings()
-            names = configured_llm_models(settings.llm_model, settings.llm_fallback_models)
+    def invalidate_llm(self) -> None:
+        self._llm = None
+        self._llm_signature = None
+
+    def get_llm(
+        self,
+        *,
+        llm_model: str | None = None,
+        llm_fallback_models: list[str] | None = None,
+        ollama_base_url: str | None = None,
+    ) -> ChatLlm:
+        if self._llm is not None and self._llm_signature is None:
+            return self._llm
+        settings = get_settings()
+        target_model = llm_model or settings.llm_model
+        target_fallbacks = (
+            list(llm_fallback_models)
+            if llm_fallback_models is not None
+            else list(settings.llm_fallback_models)
+        )
+        target_ollama_url = ollama_base_url or settings.ollama_base_url
+        sig = (target_model, tuple(target_fallbacks), target_ollama_url)
+        if self._llm is None or self._llm_signature != sig:
+            names = configured_llm_models(target_model, target_fallbacks)
             if not names:
-                required_key = PROVIDER_KEY_ENV[settings.llm_model.partition(":")[0]]
+                required_key = PROVIDER_KEY_ENV.get(target_model.partition(":")[0], "LLM credentials")
                 raise LlmNotConfiguredError(f"{required_key} is not set")
-            models = [built for name in names if (built := _build_model(name))]
+            models = [
+                built
+                for name in names
+                if (built := _build_model(name, ollama_base_url=target_ollama_url))
+            ]
             if not models:
                 raise LlmNotConfiguredError("No configured LLM model could be created")
             self._llm = ResilientLlm(models)
+            self._llm_signature = sig
         return self._llm
 
 

@@ -41,10 +41,31 @@ class CustomerOrderOut(BaseModel):
     updated_at: datetime
 
 
+class ProductVariantCardOut(BaseModel):
+    variant_id: str
+    label: str
+    price: str
+    availability: str = "unknown"
+    image_url: str | None = None
+
+
+class ProductCardOut(BaseModel):
+    product_id: str
+    name: str
+    price: str
+    currency: str
+    compare_at_price: str | None = None
+    image_url: str | None = None
+    availability: str = "unknown"
+    description: str | None = None
+    variants: list[ProductVariantCardOut] = Field(default_factory=list)
+
+
 class ChatResponse(BaseModel):
     conversation_id: uuid.UUID
     reply: str
     order: OrderOutcome | None = Field(default=None)
+    products: list[ProductCardOut] = Field(default_factory=list)
 
 
 class ChatImageForm(BaseModel):

@@ -5,12 +5,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { AccessChooser } from "@/features/auth/components/access-chooser"
 import { LoginForm } from "@/features/auth/components/login-form"
 import { getOpenTenants, isOpenAccess } from "@/lib/access"
+import { getDemoEmailHint } from "@/lib/demo-auth"
 
 export const metadata: Metadata = { title: "Sign in | HaqPlus AI" }
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { expired } = await searchParams
   const openAccess = await isOpenAccess()
+  const demoEmail = getDemoEmailHint()
 
   if (openAccess) {
     const tenants = await getOpenTenants()
@@ -33,11 +35,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <CardHeader>
           <CardTitle className="text-xl">Sign in to HaqPlus AI</CardTitle>
           <CardDescription>
-            Paste your tenant secret key to open your dashboard.
+            {demoEmail
+              ? "Sign in with your demo Gmail & password or your tenant secret key."
+              : "Paste your tenant secret key to open your dashboard."}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <LoginForm expired={expired === "1"} />
+          <LoginForm expired={expired === "1"} demoEmail={demoEmail} />
           <Link
             href="/admin/login"
             className="text-center text-sm text-muted-foreground underline-offset-4 hover:underline"

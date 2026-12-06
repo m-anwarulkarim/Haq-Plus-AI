@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     llm_model: str = "google_genai:gemini-3.5-flash"
     # Comma-separated `provider:model` list tried in order when the primary model is rate limited or down.
     llm_fallback_models: Annotated[list[str], NoDecode] = []
+    ollama_base_url: str = "http://host.docker.internal:11434"
     business_timezone: str = "Asia/Dhaka"
     allow_private_integration_urls: bool = False
     storefront_rate_limit_per_minute: int = 60

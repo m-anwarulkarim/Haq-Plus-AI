@@ -5,6 +5,7 @@ import { z } from "zod"
 
 import { ApiRequestError, apiServer } from "@/lib/api-server"
 import { getOpenTenants, isOpenAccess } from "@/lib/access"
+import { getDemoTenantSecretKey, verifyDemoCredentials } from "@/lib/demo-auth"
 import {
   clearSecretKey,
   clearTenantId,
@@ -26,13 +27,33 @@ export async function loginAction(
   _previous: LoginState,
   formData: FormData,
 ): Promise<LoginState> {
-  const parsed = loginSchema.safeParse({ secretKey: formData.get("secretKey") })
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid key." }
+  const mode = String(formData.get("mode") ?? "secret")
+  let secretKey = ""
+
+  if (mode === "demo") {
+    const email = String(formData.get("email") ?? "")
+    const password = String(formData.get("password") ?? "")
+    if (!email.trim() || !password) {
+      return { error: "Enter both Gmail and password." }
+    }
+    if (!verifyDemoCredentials(email, password)) {
+      return { error: "Invalid Gmail or password." }
+    }
+    const demoKey = getDemoTenantSecretKey()
+    if (!demoKey) {
+      return { error: "DEMO_TENANT_SECRET_KEY is not configured on the server." }
+    }
+    secretKey = demoKey
+  } else {
+    const parsed = loginSchema.safeParse({ secretKey: formData.get("secretKey") })
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0]?.message ?? "Invalid key." }
+    }
+    secretKey = parsed.data.secretKey
   }
 
   try {
-    await apiServer<Tenant>("/me", { secretKey: parsed.data.secretKey })
+    await apiServer<Tenant>("/me", { secretKey })
   } catch (error) {
     if (error instanceof ApiRequestError && error.status === 401) {
       return { error: "That secret key was not recognised." }
@@ -41,7 +62,7 @@ export async function loginAction(
   }
 
   await clearTenantId()
-  await setSecretKey(parsed.data.secretKey)
+  await setSecretKey(secretKey)
   redirect("/dashboard")
 }
 

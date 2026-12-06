@@ -107,5 +107,6 @@ async def search_products(
         search=query,
         search_match_any=True,
     )
-    result = await session.scalars(stmt.order_by(Product.name).limit(limit).offset(offset))
+    order_by = (Product.price.desc(), Product.name) if (max_price is not None and not (query or "").strip()) else (Product.name,)
+    result = await session.scalars(stmt.order_by(*order_by).limit(limit).offset(offset))
     return list(result)

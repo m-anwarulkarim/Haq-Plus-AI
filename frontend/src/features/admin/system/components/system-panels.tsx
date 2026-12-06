@@ -1,6 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { KeyValueList } from "@/features/admin/shared/components/key-value-list"
 import { ToneBadge } from "@/features/admin/shared/components/status-badges"
+import { LlmSettingsCard } from "@/features/admin/system/components/llm-settings-card"
 import type { SystemInfo } from "@/features/admin/system/types"
 
 const BYTES_PER_MB = 1_000_000
@@ -64,6 +65,7 @@ export function SystemPanels({ system }: { system: SystemInfo }) {
           />
         </CardContent>
       </Card>
+      <LlmSettingsCard system={system} />
       <Card className="lg:col-span-2">
         <CardHeader>
           <CardTitle>How to secure this platform</CardTitle>

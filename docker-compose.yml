@@ -55,6 +55,10 @@ services:
       API_INTERNAL_URL: http://backend:8000
       # Local dev serves plain http; set to true (or remove) behind HTTPS.
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ADMIN_SECRET: ${ADMIN_SECRET:-}
+      DEMO_LOGIN_EMAIL: ${DEMO_LOGIN_EMAIL:-}
+      DEMO_LOGIN_PASSWORD: ${DEMO_LOGIN_PASSWORD:-}
+      DEMO_TENANT_SECRET_KEY: ${DEMO_TENANT_SECRET_KEY:-}
     depends_on:
       - backend
     ports:

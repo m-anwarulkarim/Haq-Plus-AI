@@ -5,6 +5,7 @@ import { z } from "zod"
 
 import { adminApi, ApiRequestError } from "@/lib/admin-api"
 import { isOpenAccess } from "@/lib/access"
+import { getDemoAdminSecret, verifyDemoCredentials } from "@/lib/demo-auth"
 import {
   ADMIN_OPEN_VALUE,
   clearAdminCredential,
@@ -32,12 +33,32 @@ export async function adminLoginAction(
   _previous: AdminLoginState,
   formData: FormData,
 ): Promise<AdminLoginState> {
-  const parsed = secretSchema.safeParse(formData.get("secret"))
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid secret." }
-  if (parsed.data === ADMIN_OPEN_VALUE) return { error: "That secret was not recognised." }
+  const mode = String(formData.get("mode") ?? "secret")
+  let secretToUse = ""
+
+  if (mode === "demo") {
+    const email = String(formData.get("email") ?? "")
+    const password = String(formData.get("password") ?? "")
+    if (!email.trim() || !password) {
+      return { error: "Enter both Gmail and password." }
+    }
+    if (!verifyDemoCredentials(email, password)) {
+      return { error: "Invalid Gmail or password." }
+    }
+    const demoSecret = getDemoAdminSecret()
+    if (!demoSecret) {
+      return { error: "ADMIN_SECRET is not configured on the server." }
+    }
+    secretToUse = demoSecret
+  } else {
+    const parsed = secretSchema.safeParse(formData.get("secret"))
+    if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid secret." }
+    if (parsed.data === ADMIN_OPEN_VALUE) return { error: "That secret was not recognised." }
+    secretToUse = parsed.data
+  }
 
   try {
-    await adminApi("/admin/system", { secret: parsed.data })
+    await adminApi("/admin/system", { secret: secretToUse })
   } catch (error) {
     if (error instanceof ApiRequestError && (error.status === 401 || error.status === 403)) {
       return { error: "That admin secret was not recognised." }
@@ -45,7 +66,7 @@ export async function adminLoginAction(
     return { error: "Could not reach the server. Please try again shortly." }
   }
 
-  await setAdminCredential(parsed.data)
+  await setAdminCredential(secretToUse)
   redirect("/admin")
 }
 

@@ -47,6 +47,7 @@
       newChat: "New chat", newConversation: "Start new conversation", typing: "Assistant is typing",
       greeting: "Hi! Ask me about products or place an order.",
       order: "Order", orderNumber: "Order number", reference: "Reference", status: "Status", total: "Total",
+      orderNow: "Select & Order", outOfStock: "Out of stock", inStock: "In stock", orderPrompt: "I want to order {name}",
       orderTitle: "Order #{n}", track: "Track order", trackingNo: "Tracking no.", copy: "Copy", copied: "Copied",
       newUpdate: "new order update", dropHere: "Drop your image here", pasted: "Pasted image",
       processing: "Preparing image...", imageAttached: "Image attached",
@@ -82,6 +83,7 @@
       newChat: "নতুন চ্যাট", newConversation: "নতুন কথোপকথন শুরু করুন", typing: "সহকারী লিখছে",
       greeting: "হ্যালো! পণ্য সম্পর্কে জিজ্ঞাসা করুন বা অর্ডার দিন।",
       order: "অর্ডার", orderNumber: "অর্ডার নম্বর", reference: "রেফারেন্স", status: "অবস্থা", total: "মোট",
+      orderNow: "সিলেক্ট ও অর্ডার", outOfStock: "স্টক নেই", inStock: "স্টকে আছে", orderPrompt: "আমি এটি অর্ডার করতে চাই: {name}",
       orderTitle: "অর্ডার #{n}", track: "অর্ডার ট্র্যাক করুন", trackingNo: "ট্র্যাকিং নম্বর", copy: "কপি", copied: "কপি হয়েছে",
       newUpdate: "অর্ডারের নতুন খবর", dropHere: "ছবিটি এখানে ছাড়ুন", pasted: "পেস্ট করা ছবি",
       processing: "ছবি তৈরি হচ্ছে...", imageAttached: "ছবি যুক্ত হয়েছে",
@@ -292,6 +294,24 @@
     ".trk button{min-height:44px;padding:0 12px;border:1px solid #d1d5db;border-radius:10px;background:#f9fafb;cursor:pointer;font-size:13px}",
     ".track{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;min-height:44px;padding:0 14px;border-radius:12px;background:var(--hq-surface);color:var(--hq-on-primary);font-weight:700;text-decoration:none;box-shadow:0 4px 12px -4px rgba(15,23,42,.4)}",
     ".track:hover{filter:brightness(1.06)}",
+    /* product search cards (compact horizontal strip) */
+    ".pgrid{align-self:stretch;display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;padding:4px 2px 8px;scroll-snap-type:x proximity;scrollbar-width:thin}",
+    ".pgrid::-webkit-scrollbar{height:6px}",
+    ".pgrid::-webkit-scrollbar-thumb{background:rgba(15,23,42,.22);border-radius:999px}",
+    ".pcard{flex:0 0 156px;scroll-snap-align:start;display:flex;flex-direction:column;background:#fff;border:1px solid rgba(15,23,42,.12);border-radius:14px;overflow:hidden;box-shadow:0 4px 12px -8px rgba(15,23,42,.3)}",
+    ".pcard-img{width:100%;height:92px;object-fit:cover;background:#f3f4f6;display:block}",
+    ".pcard-body{display:flex;flex-direction:column;gap:4px;padding:8px;flex:1}",
+    ".pcard-name{font-size:12.5px;font-weight:700;line-height:1.25;color:#111827;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
+    ".pcard-price{display:flex;align-items:baseline;gap:4px;font-size:13px;font-weight:700;color:var(--hq-ink,#1d4ed8)}",
+    ".pcard-old{font-size:11px;font-weight:500;color:#9ca3af;text-decoration:line-through}",
+    ".pcard-stock{align-self:flex-start;font-size:10px;font-weight:600;padding:1px 6px;border-radius:999px;background:#dcfce7;color:#166534}",
+    ".pcard-stock.out{background:#fee2e2;color:#991b1b}",
+    ".pcard-vars{display:flex;flex-wrap:wrap;gap:3px}",
+    ".pcard-var{border:1px solid #d1d5db;background:#f9fafb;color:#374151;border-radius:6px;padding:2px 6px;font-size:11px;cursor:pointer}",
+    ".pcard-var[aria-pressed='true']{border-color:var(--hq-primary);background:var(--hq-tint);color:var(--hq-ink,#1d4ed8);font-weight:700}",
+    ".pcard-btn{margin-top:auto;min-height:32px;padding:4px 8px;border:0;border-radius:8px;background:var(--hq-surface);color:var(--hq-on-primary);font-size:12px;font-weight:700;cursor:pointer}",
+    ".pcard-btn:hover:not(:disabled){filter:brightness(1.06)}",
+    ".pcard-btn:disabled{opacity:.45;cursor:not-allowed}",
     ".typing{align-self:flex-start;display:flex;gap:4px;padding:11px 15px;background:#fff;border:1px solid rgba(15,23,42,.08);border-radius:18px}",
     ".typing[hidden]{display:none}",
     ".typing i{width:7px;height:7px;border-radius:50%;background:var(--hq-primary);animation:blink 1.2s infinite}",
@@ -633,6 +653,82 @@
     scrollDown();
     return card;
   }
+  function addProductCards(products) {
+    if (!Array.isArray(products) || !products.length) return null;
+    var grid = h("div", { "class": "pgrid", role: "list" });
+    products.forEach(function (p) {
+      if (!p || !p.name) return;
+      var variants = Array.isArray(p.variants) ? p.variants : [];
+      var selected = null;
+      for (var i = 0; i < variants.length; i++) {
+        if (variants[i].availability !== "out_of_stock") { selected = variants[i]; break; }
+      }
+      if (!selected && variants.length) selected = variants[0];
+
+      var card = h("div", { "class": "pcard", role: "listitem" });
+      var imgUrl = safeHref((selected && selected.image_url) || p.image_url);
+      if (imgUrl) {
+        var img = h("img", { "class": "pcard-img", src: imgUrl, alt: String(p.name), loading: "lazy" });
+        img.addEventListener("error", function () { img.style.display = "none"; });
+        card.appendChild(img);
+      }
+      var body = h("div", { "class": "pcard-body" });
+      body.appendChild(h("div", { "class": "pcard-name", text: String(p.name) }));
+
+      var priceText = h("span");
+      var priceRow = h("div", { "class": "pcard-price" }, [priceText]);
+      if (p.compare_at_price) priceRow.appendChild(h("span", { "class": "pcard-old", text: String(p.compare_at_price) + " " + String(p.currency || "") }));
+      body.appendChild(priceRow);
+
+      var stockBadge = h("span", { "class": "pcard-stock" });
+      body.appendChild(stockBadge);
+
+      var varBtns = [];
+      if (variants.length) {
+        var varsWrap = h("div", { "class": "pcard-vars" });
+        variants.slice(0, 6).forEach(function (v) {
+          var vb = h("button", { type: "button", "class": "pcard-var", text: String(v.label || "") });
+          vb.addEventListener("click", function () { selected = v; syncCard(); });
+          varBtns.push({ btn: vb, v: v });
+          varsWrap.appendChild(vb);
+        });
+        body.appendChild(varsWrap);
+      }
+
+      var orderBtn = h("button", { type: "button", "class": "pcard-btn", text: t("orderNow") });
+      orderBtn.addEventListener("click", function () {
+        var label = String(p.name) + (selected && selected.label ? " (" + selected.label + ")" : "");
+        send(fill(t("orderPrompt"), { name: label }));
+      });
+      body.appendChild(orderBtn);
+
+      function syncCard() {
+        var activePrice = (selected && selected.price) ? selected.price : p.price;
+        priceText.textContent = String(activePrice || "") + " " + String(p.currency || "");
+        var avail = (selected && selected.availability && selected.availability !== "unknown") ? selected.availability : p.availability;
+        if (avail === "out_of_stock") {
+          stockBadge.hidden = false; stockBadge.className = "pcard-stock out"; stockBadge.textContent = t("outOfStock");
+          orderBtn.disabled = true;
+        } else if (avail === "in_stock") {
+          stockBadge.hidden = false; stockBadge.className = "pcard-stock"; stockBadge.textContent = t("inStock");
+          orderBtn.disabled = false;
+        } else {
+          stockBadge.hidden = true;
+          orderBtn.disabled = false;
+        }
+        varBtns.forEach(function (item) {
+          item.btn.setAttribute("aria-pressed", item.v === selected ? "true" : "false");
+        });
+      }
+      syncCard();
+      card.appendChild(body);
+      grid.appendChild(card);
+    });
+    if (!grid.childNodes.length) return null;
+    log.insertBefore(grid, beforeTyping());
+    scrollDown();
+    return grid;
+  }
   function updateCard(order) {
     var card = cards[String(order.reference)];
     if (card && card.parentNode === log) renderCard(card, order);
@@ -881,20 +977,24 @@
   function handleReply(data) {
     if (data && data.conversation_id) { state.conversation_id = String(data.conversation_id); saveState(state); }
     if (data && typeof data.reply === "string") addBubble("bot", data.reply);
+    if (data && Array.isArray(data.products) && data.products.length) addProductCards(data.products);
     if (data && data.order && typeof data.order === "object" && data.order.reference) {
       addOrderCard(data.order);
       rememberOrder(data.order);
     }
   }
 
-  function send() {
+  function send(overrideText) {
     if (busy || cooldownLeft > 0 || imgProcessing) return;
-    var value = input.value.trim();
-    var image = pendingImage && pendingImage.blob ? pendingImage : null;
+    var isCustom = typeof overrideText === "string";
+    var value = isCustom ? overrideText.trim() : input.value.trim();
+    var image = (!isCustom && pendingImage && pendingImage.blob) ? pendingImage : null;
     if (!value && !image) return;
     if (BENGALI.test(value)) { typedBangla = true; if (lang !== "bn") { lang = "bn"; applyLanguage(); } }
     addBubble("user", value, image ? { thumb: image.thumb, alt: image.label } : null);
-    input.value = ""; if (image) clearImage(); setBusy(true);
+    if (!isCustom) input.value = "";
+    if (image) clearImage();
+    setBusy(true);
 
     var req = buildRequest(value, image);
     var controller = new AbortController();
@@ -905,7 +1005,7 @@
 
     // On failure the customer's draft comes back so nothing has to be retyped or re-attached.
     function restoreDraft() {
-      if (!input.value) input.value = value;
+      if (!isCustom && !input.value) input.value = value;
       if (image && !pendingImage) { pendingImage = image; renderChip(); }
     }
     function fail(message, offerReset) {
