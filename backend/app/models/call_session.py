@@ -22,6 +22,8 @@ class CallSession(Base):
     caller_phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
     caller_page_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     caller_orders_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    visitor_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    direction: Mapped[str] = mapped_column(String(16), default="inbound", nullable=False)
     status: Mapped[str] = mapped_column(String(24), default="ringing", index=True, nullable=False)
     answered_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
