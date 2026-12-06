@@ -33,6 +33,8 @@ EDITABLE_FIELDS = (
     "is_active",
     "chat_enabled",
     "image_search_enabled",
+    "live_call_enabled",
+    "web_push_enabled",
     "assistant_instructions",
     "pii_retention_days",
 )

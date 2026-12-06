@@ -20,8 +20,11 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 class TenantContext:
     tenant_id: uuid.UUID
     api_key_id: uuid.UUID | None = None  # None when the dashboard is opened via X-Open-Tenant
+    tenant_name: str = ""
     chat_enabled: bool = True
     image_search_enabled: bool = True
+    live_call_enabled: bool = True
+    web_push_enabled: bool = True
 
 
 def _unauthorized() -> HTTPException:
@@ -36,8 +39,11 @@ def _context_for(tenant: Tenant | None, api_key_id: uuid.UUID | None) -> TenantC
     return TenantContext(
         tenant_id=tenant.id,
         api_key_id=api_key_id,
+        tenant_name=tenant.name,
         chat_enabled=tenant.chat_enabled,
         image_search_enabled=tenant.image_search_enabled,
+        live_call_enabled=tenant.live_call_enabled,
+        web_push_enabled=tenant.web_push_enabled,
     )
 
 
@@ -111,3 +117,8 @@ def require_image_search_enabled(ctx: StorefrontTenant) -> None:
     require_chat_enabled(ctx)
     if not ctx.image_search_enabled:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Image search is disabled for this account")
+
+
+def check_live_call_enabled(ctx: TenantContext) -> None:
+    if not ctx.live_call_enabled:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "LIVE_CALL_DISABLED")

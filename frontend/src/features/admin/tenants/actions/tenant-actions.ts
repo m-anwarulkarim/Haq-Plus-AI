@@ -119,11 +119,19 @@ export async function saveAssistantInstructionsAction(
   return patchTenant(tenantId, { assistant_instructions: text || null }, "Assistant instructions saved.")
 }
 
-const toggleSchema = z.enum(["is_active", "chat_enabled", "image_search_enabled"])
+const toggleSchema = z.enum([
+  "is_active",
+  "chat_enabled",
+  "image_search_enabled",
+  "live_call_enabled",
+  "web_push_enabled",
+])
 const TOGGLE_MESSAGES = {
   is_active: ["Tenant suspended.", "Tenant reactivated."],
   chat_enabled: ["Chat disabled.", "Chat enabled."],
   image_search_enabled: ["Image search disabled.", "Image search enabled."],
+  live_call_enabled: ["Live voice calling disabled.", "Live voice calling enabled."],
+  web_push_enabled: ["Web Push call wakeup disabled.", "Web Push call wakeup enabled."],
 } as const
 
 export async function setTenantFlagAction(

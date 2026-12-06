@@ -1,9 +1,10 @@
-"""Multi-tenant Website-to-Admin & Admin-to-Visitor LiveKit voice calling endpoints."""
+"""Multi-tenant Website-to-Admin & Admin-to-Visitor LiveKit voice calling + Web Push wakeup."""
 
 import json
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urlencode, urlparse, urlunparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -14,9 +15,12 @@ from app.api.deps import (
     SessionDep,
     SettingsDep,
     StorefrontTenant,
+    check_live_call_enabled,
     enforce_storefront_rate_limit,
 )
+from app.api.v1.endpoints.push import dispatch_push_rows, is_vapid_configured
 from app.models.call_session import CallSession
+from app.models.push_subscription import PushSubscription
 from app.services.livekit_token import create_livekit_token
 
 router = APIRouter(prefix="/calls", tags=["calls"])
@@ -31,6 +35,8 @@ VISITOR_ONLINE_WINDOW_SECONDS = 15
 _admin_last_seen: dict[uuid.UUID, float] = {}
 # Per-call participant heartbeat timestamp
 _caller_last_seen: dict[uuid.UUID, float] = {}
+# Calls woken via Web Push (allowed full RINGING_TIMEOUT_SECONDS while device wakes up)
+_push_woken_calls: set[uuid.UUID] = set()
 # Per-(tenant_id, visitor_id) storefront presence heartbeat + latest page URL
 _visitor_last_seen: dict[tuple[uuid.UUID, str], float] = {}
 _visitor_last_page: dict[tuple[uuid.UUID, str], str] = {}
@@ -46,6 +52,19 @@ def _is_visitor_online(tenant_id: uuid.UUID, visitor_id: str | None) -> bool:
         return False
     last = _visitor_last_seen.get((tenant_id, visitor_id), 0.0)
     return (time.monotonic() - last) <= VISITOR_ONLINE_WINDOW_SECONDS
+
+
+def _append_query_param(base_url: str | None, key: str, value: str, fallback_path: str = "/") -> str:
+    if not base_url:
+        return f"{fallback_path}?{urlencode({key: value})}"
+    try:
+        p = urlparse(base_url)
+        if p.scheme in ("http", "https") and p.netloc:
+            q = f"{p.query}&{urlencode({key: value})}" if p.query else urlencode({key: value})
+            return urlunparse((p.scheme, p.netloc, p.path or "/", "", q, ""))
+    except Exception:
+        pass
+    return f"{fallback_path}?{urlencode({key: value})}"
 
 
 class StartCallRequest(BaseModel):
@@ -80,10 +99,11 @@ class CallbackStartResponse(BaseModel):
     livekit_url: str
     token: str
     status: str
+    via_push: bool = False
 
 
 class VisitorActionRequest(BaseModel):
-    visitor_id: str = Field(..., min_length=6, max_length=64)
+    visitor_id: str | None = Field(default=None, max_length=64)
 
 
 class CallSessionOut(BaseModel):
@@ -95,6 +115,7 @@ class CallSessionOut(BaseModel):
     caller_orders_count: int = 0
     visitor_id: str | None = None
     visitor_online: bool = False
+    visitor_has_push: bool = False
     direction: str = "inbound"
     status: str
     answered_by: str | None = None
@@ -105,6 +126,9 @@ class CallSessionOut(BaseModel):
 
 
 class VisitorPollResponse(BaseModel):
+    live_call_enabled: bool = True
+    web_push_enabled: bool = False
+    vapid_public_key: str | None = None
     incoming_call: CallSessionOut | None = None
 
 
@@ -125,6 +149,9 @@ class AcceptCallResponse(BaseModel):
 
 class IncomingCallsResponse(BaseModel):
     livekit_configured: bool
+    live_call_enabled: bool = True
+    web_push_enabled: bool = False
+    vapid_public_key: str | None = None
     admin_online: bool
     ringing: list[CallSessionOut]
     recent: list[CallSessionOut]
@@ -160,12 +187,12 @@ async def _expire_stale_calls(session: SessionDep, tenant_id: uuid.UUID) -> None
         last_caller = _caller_last_seen.get(r.id)
         if r.status in ("calling", "ringing"):
             if r.direction == "outbound":
-                # Outbound callback stays alive up to RINGING_TIMEOUT_SECONDS as long as visitor is online
-                visitor_alive = _is_visitor_online(tenant_id, r.visitor_id)
+                visitor_alive = _is_visitor_online(tenant_id, r.visitor_id) or (r.id in _push_woken_calls)
                 if r.created_at < cutoff or not visitor_alive:
                     r.status = "missed"
                     r.ended_at = now_dt
                     _caller_last_seen.pop(r.id, None)
+                    _push_woken_calls.discard(r.id)
             else:
                 caller_gone = (
                     last_caller is not None
@@ -180,6 +207,7 @@ async def _expire_stale_calls(session: SessionDep, tenant_id: uuid.UUID) -> None
                     r.status = "missed"
                     r.ended_at = now_dt
                     _caller_last_seen.pop(r.id, None)
+                    _push_woken_calls.discard(r.id)
         elif r.status == "active":
             ans_age = (now_dt - (r.answered_at or r.created_at)).total_seconds()
             caller_gone_active = (
@@ -192,9 +220,10 @@ async def _expire_stale_calls(session: SessionDep, tenant_id: uuid.UUID) -> None
                 if r.answered_at:
                     r.duration_sec = max(0, int((now_dt - r.answered_at).total_seconds()))
                 _caller_last_seen.pop(r.id, None)
+                _push_woken_calls.discard(r.id)
 
 
-def _to_out(row: CallSession) -> CallSessionOut:
+def _to_out(row: CallSession, *, pushed_visitors: set[str] | None = None) -> CallSessionOut:
     vid = row.visitor_id
     return CallSessionOut(
         call_id=row.id,
@@ -207,6 +236,7 @@ def _to_out(row: CallSession) -> CallSessionOut:
         caller_orders_count=row.caller_orders_count,
         visitor_id=vid,
         visitor_online=_is_visitor_online(row.tenant_id, vid),
+        visitor_has_push=bool(vid and pushed_visitors and vid in pushed_visitors),
         direction=row.direction or "inbound",
         status=row.status,
         answered_by=row.answered_by,
@@ -226,6 +256,7 @@ async def start_call(
     _: None = Depends(enforce_storefront_rate_limit),
 ) -> StartCallResponse:
     """Customer initiates a live voice call from the storefront (X-Public-Key)."""
+    check_live_call_enabled(ctx)
     lk_url, lk_key, lk_secret = _require_livekit(settings)
     await _expire_stale_calls(session, ctx.tenant_id)
 
@@ -241,7 +272,21 @@ async def start_call(
         if caller_page:
             _visitor_last_page[(ctx.tenant_id, visitor_id)] = caller_page
 
-    if not _is_admin_online(ctx.tenant_id):
+    admin_online = _is_admin_online(ctx.tenant_id)
+    admin_push_rows: list[PushSubscription] = []
+    if ctx.web_push_enabled and is_vapid_configured(settings):
+        admin_push_rows = list(
+            (
+                await session.scalars(
+                    select(PushSubscription).where(
+                        PushSubscription.tenant_id == ctx.tenant_id,
+                        PushSubscription.role == "admin",
+                    )
+                )
+            ).all()
+        )
+
+    if not admin_online and not admin_push_rows:
         missed_call = CallSession(
             id=call_id,
             tenant_id=ctx.tenant_id,
@@ -309,6 +354,31 @@ async def start_call(
     await session.commit()
     _caller_last_seen[call_id] = time.monotonic()
 
+    # Wake up any subscribed admin browsers/phones immediately via Web Push
+    if admin_push_rows:
+        sent = await dispatch_push_rows(
+            session,
+            settings,
+            admin_push_rows,
+            {
+                "title": f"📞 ইনকামিং কল: {caller_name}",
+                "body": f"{caller_phone or 'ওয়েবসাইট ভিজিটর'} — রিসিভ করতে ট্যাপ করুন",
+                "tag": f"haqplus-call-{call_id}",
+                "call_id": str(call_id),
+                "role": "admin",
+                "url": f"/admin?accept_call={call_id}",
+            },
+        )
+        if sent > 0 and not admin_online:
+            call.status = "ringing"
+            await session.commit()
+        elif sent == 0 and not admin_online:
+            call.status = "missed"
+            call.ended_at = datetime.now(UTC)
+            _caller_last_seen.pop(call_id, None)
+            await session.commit()
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "ADMIN_OFFLINE")
+
     token = create_livekit_token(
         api_key=lk_key,
         api_secret=lk_secret,
@@ -323,7 +393,7 @@ async def start_call(
         room_name=room_name,
         livekit_url=lk_url,
         token=token,
-        status="calling",
+        status=call.status,
         queue_position=len(pending_rows) + 1,
         admin_online=True,
     )
@@ -333,11 +403,21 @@ async def start_call(
 async def poll_visitor_callbacks(
     ctx: StorefrontTenant,
     session: SessionDep,
+    settings: SettingsDep,
     visitor_id: str = Query(..., min_length=6, max_length=64),
     page_url: str | None = Query(default=None, max_length=500),
     _: None = Depends(enforce_storefront_rate_limit),
 ) -> VisitorPollResponse:
     """Storefront visitor heartbeat + checks if admin initiated a live callback."""
+    push_ready = is_vapid_configured(settings) and ctx.web_push_enabled and ctx.live_call_enabled
+    if not ctx.live_call_enabled:
+        return VisitorPollResponse(
+            live_call_enabled=False,
+            web_push_enabled=False,
+            vapid_public_key=None,
+            incoming_call=None,
+        )
+
     vid = visitor_id.strip()[:64]
     _visitor_last_seen[(ctx.tenant_id, vid)] = time.monotonic()
     if page_url:
@@ -359,7 +439,12 @@ async def poll_visitor_callbacks(
         outbound.status = "ringing"
     await session.commit()
 
-    return VisitorPollResponse(incoming_call=_to_out(outbound) if outbound else None)
+    return VisitorPollResponse(
+        live_call_enabled=True,
+        web_push_enabled=push_ready,
+        vapid_public_key=settings.vapid_public_key.strip() if push_ready else None,
+        incoming_call=_to_out(outbound) if outbound else None,
+    )
 
 
 @router.post("/visitor/{call_id}/accept", response_model=AcceptCallResponse)
@@ -371,19 +456,22 @@ async def visitor_accept_callback(
     settings: SettingsDep,
     _: None = Depends(enforce_storefront_rate_limit),
 ) -> AcceptCallResponse:
-    """Storefront visitor accepts an incoming callback from the store admin."""
+    """Storefront visitor accepts an incoming callback (either live tab or woken via Web Push)."""
+    check_live_call_enabled(ctx)
     lk_url, lk_key, lk_secret = _require_livekit(settings)
-    vid = body.visitor_id.strip()[:64]
-    _visitor_last_seen[(ctx.tenant_id, vid)] = time.monotonic()
+    vid = (body.visitor_id or "").strip()[:64] or None
+    if vid:
+        _visitor_last_seen[(ctx.tenant_id, vid)] = time.monotonic()
 
-    row = await session.scalar(
-        select(CallSession).where(
-            CallSession.id == call_id,
-            CallSession.tenant_id == ctx.tenant_id,
-            CallSession.visitor_id == vid,
-            CallSession.direction == "outbound",
-        )
+    stmt = select(CallSession).where(
+        CallSession.id == call_id,
+        CallSession.tenant_id == ctx.tenant_id,
+        CallSession.direction == "outbound",
     )
+    if vid:
+        stmt = stmt.where(CallSession.visitor_id == vid)
+
+    row = await session.scalar(stmt)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Call session not found")
     if row.status not in ("calling", "ringing", "active"):
@@ -393,6 +481,7 @@ async def visitor_accept_callback(
         row.status = "active"
         row.answered_at = datetime.now(UTC)
     _caller_last_seen[call_id] = time.monotonic()
+    _push_woken_calls.discard(call_id)
     await session.commit()
 
     cname = row.caller_name or "ওয়েবসাইট ভিজিটর"
@@ -426,21 +515,23 @@ async def visitor_reject_callback(
     _: None = Depends(enforce_storefront_rate_limit),
 ) -> CallSessionOut:
     """Storefront visitor declines an incoming callback from the store admin."""
-    vid = body.visitor_id.strip()[:64]
-    row = await session.scalar(
-        select(CallSession).where(
-            CallSession.id == call_id,
-            CallSession.tenant_id == ctx.tenant_id,
-            CallSession.visitor_id == vid,
-            CallSession.direction == "outbound",
-        )
+    vid = (body.visitor_id or "").strip()[:64] or None
+    stmt = select(CallSession).where(
+        CallSession.id == call_id,
+        CallSession.tenant_id == ctx.tenant_id,
+        CallSession.direction == "outbound",
     )
+    if vid:
+        stmt = stmt.where(CallSession.visitor_id == vid)
+
+    row = await session.scalar(stmt)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Call session not found")
     if row.status in ("calling", "ringing"):
         row.status = "rejected"
         row.ended_at = datetime.now(UTC)
     _caller_last_seen.pop(call_id, None)
+    _push_woken_calls.discard(call_id)
     await session.commit()
     return _to_out(row)
 
@@ -452,13 +543,29 @@ async def admin_start_callback(
     session: SessionDep,
     settings: SettingsDep,
 ) -> CallbackStartResponse:
-    """Admin initiates a live WebRTC callback to an online storefront visitor."""
+    """Admin initiates a live WebRTC callback to an online OR Web-Push-subscribed visitor."""
+    check_live_call_enabled(ctx)
     _admin_last_seen[ctx.tenant_id] = time.monotonic()
     lk_url, lk_key, lk_secret = _require_livekit(settings)
     await _expire_stale_calls(session, ctx.tenant_id)
 
     vid = body.visitor_id.strip()[:64]
-    if not _is_visitor_online(ctx.tenant_id, vid):
+    visitor_online = _is_visitor_online(ctx.tenant_id, vid)
+    visitor_push_rows: list[PushSubscription] = []
+    if ctx.web_push_enabled and is_vapid_configured(settings):
+        visitor_push_rows = list(
+            (
+                await session.scalars(
+                    select(PushSubscription).where(
+                        PushSubscription.tenant_id == ctx.tenant_id,
+                        PushSubscription.role == "visitor",
+                        PushSubscription.visitor_id == vid,
+                    )
+                )
+            ).all()
+        )
+
+    if not visitor_online and not visitor_push_rows:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "VISITOR_OFFLINE")
 
     open_existing = await session.scalar(
@@ -475,7 +582,8 @@ async def admin_start_callback(
     caller_name = (body.caller_name or "").strip() or "ওয়েবসাইট ভিজিটর"
     caller_phone = (body.caller_phone or "").strip() or None
     page_url = _visitor_last_page.get((ctx.tenant_id, vid)) or (body.caller_page_url or "").strip() or None
-    admin_name = (body.admin_name or "").strip() or "কাস্টমার সাপোর্ট"
+    admin_name = (body.admin_name or "").strip() or ctx.tenant_name or "কাস্টমার সাপোর্ট"
+    store_label = ctx.tenant_name or admin_name
 
     call = CallSession(
         id=call_id,
@@ -493,6 +601,35 @@ async def admin_start_callback(
     await session.commit()
     _caller_last_seen[call_id] = time.monotonic()
 
+    via_push = False
+    if visitor_push_rows:
+        target_url = _append_query_param(page_url, "accept_call", str(call_id), "/")
+        sent = await dispatch_push_rows(
+            session,
+            settings,
+            visitor_push_rows,
+            {
+                "title": f"📞 {store_label} থেকে কল আসছে",
+                "body": "কথা বলতে রিসিভ করুন বাটনে ট্যাপ করুন",
+                "tag": f"haqplus-cb-{call_id}",
+                "call_id": str(call_id),
+                "role": "visitor",
+                "url": target_url,
+            },
+        )
+        if sent > 0:
+            via_push = True
+            _push_woken_calls.add(call_id)
+            if not visitor_online:
+                call.status = "ringing"
+                await session.commit()
+        elif not visitor_online:
+            call.status = "missed"
+            call.ended_at = datetime.now(UTC)
+            _caller_last_seen.pop(call_id, None)
+            await session.commit()
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "VISITOR_OFFLINE")
+
     token = create_livekit_token(
         api_key=lk_key,
         api_secret=lk_secret,
@@ -507,7 +644,8 @@ async def admin_start_callback(
         room_name=room_name,
         livekit_url=lk_url,
         token=token,
-        status="calling",
+        status=call.status,
+        via_push=via_push,
     )
 
 
@@ -563,6 +701,7 @@ async def cancel_call(
         if row.answered_at:
             row.duration_sec = max(0, int((now - row.answered_at).total_seconds()))
     _caller_last_seen.pop(call_id, None)
+    _push_woken_calls.discard(call_id)
     await session.commit()
     return _to_out(row)
 
@@ -574,10 +713,21 @@ async def list_incoming_calls(
     settings: SettingsDep,
 ) -> IncomingCallsResponse:
     """Admin polls incoming calls and marks this tenant's admin presence online."""
+    push_ready = is_vapid_configured(settings) and ctx.web_push_enabled and ctx.live_call_enabled
+    if not ctx.live_call_enabled:
+        return IncomingCallsResponse(
+            livekit_configured=False,
+            live_call_enabled=False,
+            web_push_enabled=False,
+            vapid_public_key=None,
+            admin_online=False,
+            ringing=[],
+            recent=[],
+        )
+
     _admin_last_seen[ctx.tenant_id] = time.monotonic()
     await _expire_stale_calls(session, ctx.tenant_id)
 
-    # Promote newly placed inbound `calling` sessions to `ringing`
     await session.execute(
         update(CallSession)
         .where(
@@ -611,6 +761,22 @@ async def list_incoming_calls(
         )
     ).all()
 
+    pushed_visitors: set[str] = set()
+    if push_ready:
+        vids = {r.visitor_id for r in recent if r.visitor_id}
+        if vids:
+            pushed_visitors = set(
+                (
+                    await session.scalars(
+                        select(PushSubscription.visitor_id).where(
+                            PushSubscription.tenant_id == ctx.tenant_id,
+                            PushSubscription.role == "visitor",
+                            PushSubscription.visitor_id.in_(vids),
+                        )
+                    )
+                ).all()
+            )
+
     configured = bool(
         (settings.livekit_url or "").strip()
         and (settings.livekit_api_key or "").strip()
@@ -618,9 +784,12 @@ async def list_incoming_calls(
     )
     return IncomingCallsResponse(
         livekit_configured=configured,
+        live_call_enabled=True,
+        web_push_enabled=push_ready,
+        vapid_public_key=settings.vapid_public_key.strip() if push_ready else None,
         admin_online=True,
-        ringing=[_to_out(r) for r in ringing],
-        recent=[_to_out(r) for r in recent],
+        ringing=[_to_out(r, pushed_visitors=pushed_visitors) for r in ringing],
+        recent=[_to_out(r, pushed_visitors=pushed_visitors) for r in recent],
     )
 
 
@@ -633,6 +802,7 @@ async def accept_call(
     settings: SettingsDep,
 ) -> AcceptCallResponse:
     """Admin accepts an incoming ringing call and receives a LiveKit room token."""
+    check_live_call_enabled(ctx)
     _admin_last_seen[ctx.tenant_id] = time.monotonic()
     lk_url, lk_key, lk_secret = _require_livekit(settings)
     await _expire_stale_calls(session, ctx.tenant_id)
@@ -696,6 +866,7 @@ async def reject_call(
         row.status = "rejected"
         row.ended_at = datetime.now(UTC)
     _caller_last_seen.pop(call_id, None)
+    _push_woken_calls.discard(call_id)
     await session.commit()
     return _to_out(row)
 
@@ -726,5 +897,6 @@ async def end_call(
         if row.answered_at:
             row.duration_sec = max(0, int((now - row.answered_at).total_seconds()))
     _caller_last_seen.pop(call_id, None)
+    _push_woken_calls.discard(call_id)
     await session.commit()
     return _to_out(row)

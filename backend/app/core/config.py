@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     livekit_url: str = ""
     livekit_api_key: str = ""
     livekit_api_secret: str = ""
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:support@haqplus.com"
 
     @field_validator("llm_fallback_models", mode="before")
     @classmethod

@@ -7,6 +7,7 @@ from app.models.integration import Integration
 from app.models.order import Order, OrderItem
 from app.models.order_lookup_state import OrderLookupState
 from app.models.product import Product
+from app.models.push_subscription import PushSubscription
 from app.models.sync_run import SyncRun
 from app.models.system_setting import SystemSetting
 from app.models.tenant import Tenant
@@ -27,6 +28,7 @@ __all__ = [
     "Product",
     "ProductCategory",
     "ProductVariant",
+    "PushSubscription",
     "SyncRun",
     "SystemSetting",
     "Tenant",

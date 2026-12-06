@@ -31,6 +31,8 @@ export type TenantDetail = {
   notes: string | null
   chat_enabled: boolean
   image_search_enabled: boolean
+  live_call_enabled: boolean
+  web_push_enabled: boolean
   assistant_instructions: string | null
   pii_retention_days: number | null
   created_at: string
@@ -74,6 +76,8 @@ export type TenantPatch = Partial<{
   is_active: boolean
   chat_enabled: boolean
   image_search_enabled: boolean
+  live_call_enabled: boolean
+  web_push_enabled: boolean
   assistant_instructions: string | null
   pii_retention_days: number | null
 }>

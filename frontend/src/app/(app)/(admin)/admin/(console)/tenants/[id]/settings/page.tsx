@@ -36,6 +36,8 @@ export default async function TenantSettingsPage({ params }: PageProps<"/admin/t
             is_active: tenant.is_active,
             chat_enabled: tenant.chat_enabled,
             image_search_enabled: tenant.image_search_enabled,
+            live_call_enabled: tenant.live_call_enabled ?? true,
+            web_push_enabled: tenant.web_push_enabled ?? true,
           }}
         />
       </Section>

@@ -14,7 +14,15 @@ Email = Annotated[str, StringConstraints(max_length=320, pattern=r"^[^@\s]+@[^@\
 Notes = Annotated[str, StringConstraints(max_length=5000)]
 Instructions = Annotated[str, StringConstraints(max_length=MAX_ASSISTANT_INSTRUCTIONS)]
 
-NOT_NULLABLE = ("name", "slug", "is_active", "chat_enabled", "image_search_enabled")
+NOT_NULLABLE = (
+    "name",
+    "slug",
+    "is_active",
+    "chat_enabled",
+    "image_search_enabled",
+    "live_call_enabled",
+    "web_push_enabled",
+)
 
 
 class TenantCreate(BaseModel):
@@ -32,6 +40,8 @@ class TenantUpdate(BaseModel):
     is_active: bool | None = None
     chat_enabled: bool | None = None
     image_search_enabled: bool | None = None
+    live_call_enabled: bool | None = None
+    web_push_enabled: bool | None = None
     assistant_instructions: Instructions | None = None
     pii_retention_days: Annotated[int, Field(ge=30, le=3650)] | None = Field(
         default=None, description="Erase customer contact details of orders older than this; null keeps them."
@@ -56,6 +66,8 @@ class TenantOut(BaseModel):
     notes: str | None
     chat_enabled: bool
     image_search_enabled: bool
+    live_call_enabled: bool
+    web_push_enabled: bool
     assistant_instructions: str | None
     pii_retention_days: int | None
     created_at: datetime

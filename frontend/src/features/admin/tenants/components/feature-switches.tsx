@@ -15,7 +15,12 @@ import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { setTenantFlagAction } from "@/features/admin/tenants/actions/tenant-actions"
 
-type Flag = "is_active" | "chat_enabled" | "image_search_enabled"
+type Flag =
+  | "is_active"
+  | "chat_enabled"
+  | "image_search_enabled"
+  | "live_call_enabled"
+  | "web_push_enabled"
 
 type FeatureSwitchesProps = {
   tenantId: string
@@ -38,6 +43,16 @@ const ROWS: ReadonlyArray<{ flag: Flag; label: string; description: string }> = 
     flag: "image_search_enabled",
     label: "Image search enabled",
     description: "Lets visitors search the catalog by uploading a photo.",
+  },
+  {
+    flag: "live_call_enabled",
+    label: "Live voice call enabled (LiveKit)",
+    description: "Lets visitors place free browser-to-admin voice calls and lets admins call online visitors back.",
+  },
+  {
+    flag: "web_push_enabled",
+    label: "Web Push call wakeup enabled",
+    description: "Wakes locked mobile/desktop browsers via VAPID Web Push when a call or callback arrives.",
   },
 ]
 
