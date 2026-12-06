@@ -1,6 +1,7 @@
-"""Multi-tenant Website-to-Admin LiveKit voice calling endpoints."""
+"""Multi-tenant Website-to-Admin LiveKit voice calling endpoints with real admin presence."""
 
 import json
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -20,7 +21,16 @@ from app.services.livekit_token import create_livekit_token
 
 router = APIRouter(prefix="/calls", tags=["calls"])
 
-RINGING_TIMEOUT_SECONDS = 90
+RINGING_TIMEOUT_SECONDS = 45
+ADMIN_ONLINE_WINDOW_SECONDS = 20
+
+# Per-tenant in-memory admin heartbeat timestamp (updated whenever /calls/incoming is polled)
+_admin_last_seen: dict[uuid.UUID, float] = {}
+
+
+def _is_admin_online(tenant_id: uuid.UUID) -> bool:
+    last = _admin_last_seen.get(tenant_id, 0.0)
+    return (time.monotonic() - last) <= ADMIN_ONLINE_WINDOW_SECONDS
 
 
 class StartCallRequest(BaseModel):
@@ -37,6 +47,7 @@ class StartCallResponse(BaseModel):
     token: str
     status: str
     queue_position: int
+    admin_online: bool
 
 
 class CallSessionOut(BaseModel):
@@ -71,6 +82,7 @@ class AcceptCallResponse(BaseModel):
 
 class IncomingCallsResponse(BaseModel):
     livekit_configured: bool
+    admin_online: bool
     ringing: list[CallSessionOut]
     recent: list[CallSessionOut]
 
@@ -87,13 +99,13 @@ def _require_livekit(settings: SettingsDep) -> tuple[str, str, str]:
     return url, key, secret
 
 
-async def _expire_stale_ringing(session: SessionDep, tenant_id: uuid.UUID) -> None:
+async def _expire_stale_calls(session: SessionDep, tenant_id: uuid.UUID) -> None:
     cutoff = datetime.now(UTC) - timedelta(seconds=RINGING_TIMEOUT_SECONDS)
     await session.execute(
         update(CallSession)
         .where(
             CallSession.tenant_id == tenant_id,
-            CallSession.status == "ringing",
+            CallSession.status.in_(["calling", "ringing"]),
             CallSession.created_at < cutoff,
         )
         .values(status="missed", ended_at=datetime.now(UTC))
@@ -125,24 +137,47 @@ async def start_call(
     settings: SettingsDep,
     _: None = Depends(enforce_storefront_rate_limit),
 ) -> StartCallResponse:
-    """Customer initiates a live voice call from the storefront (authenticated by X-Public-Key)."""
-    lk_url, lk_key, lk_secret = _require_livekit(settings)
-    await _expire_stale_ringing(session, ctx.tenant_id)
+    """Customer initiates a live voice call from the storefront (X-Public-Key).
 
-    ringing_rows = (
-        await session.scalars(
-            select(CallSession).where(
-                CallSession.tenant_id == ctx.tenant_id,
-                CallSession.status == "ringing",
-            )
-        )
-    ).all()
+    Checks real admin presence first so customers never hear a fake ring when nobody is online.
+    """
+    lk_url, lk_key, lk_secret = _require_livekit(settings)
+    await _expire_stale_calls(session, ctx.tenant_id)
 
     call_id = uuid.uuid4()
     room_name = f"hp-{ctx.tenant_id.hex[:8]}-{call_id.hex[:10]}"
     caller_name = (body.caller_name or "").strip() or "ওয়েবসাইট ভিজিটর"
     caller_phone = (body.caller_phone or "").strip() or None
     caller_page = (body.caller_page_url or "").strip() or None
+
+    if not _is_admin_online(ctx.tenant_id):
+        # Record missed call attempt so the store admin sees it in Call History
+        missed_call = CallSession(
+            id=call_id,
+            tenant_id=ctx.tenant_id,
+            room_name=room_name,
+            caller_name=caller_name,
+            caller_phone=caller_phone,
+            caller_page_url=caller_page,
+            caller_orders_count=body.caller_orders_count,
+            status="missed",
+            ended_at=datetime.now(UTC),
+        )
+        session.add(missed_call)
+        await session.commit()
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "ADMIN_OFFLINE",
+        )
+
+    pending_rows = (
+        await session.scalars(
+            select(CallSession).where(
+                CallSession.tenant_id == ctx.tenant_id,
+                CallSession.status.in_(["calling", "ringing"]),
+            )
+        )
+    ).all()
 
     call = CallSession(
         id=call_id,
@@ -152,7 +187,7 @@ async def start_call(
         caller_phone=caller_phone,
         caller_page_url=caller_page,
         caller_orders_count=body.caller_orders_count,
-        status="ringing",
+        status="calling",
     )
     session.add(call)
     await session.commit()
@@ -171,8 +206,9 @@ async def start_call(
         room_name=room_name,
         livekit_url=lk_url,
         token=token,
-        status="ringing",
-        queue_position=len(ringing_rows) + 1,
+        status="calling",
+        queue_position=len(pending_rows) + 1,
+        admin_online=True,
     )
 
 
@@ -183,8 +219,8 @@ async def get_call_status(
     session: SessionDep,
     _: None = Depends(enforce_storefront_rate_limit),
 ) -> CallSessionOut:
-    """Customer polls call status (ringing -> active / rejected / missed / ended)."""
-    await _expire_stale_ringing(session, ctx.tenant_id)
+    """Customer polls call status (calling -> ringing -> active / rejected / missed / ended)."""
+    await _expire_stale_calls(session, ctx.tenant_id)
     row = await session.scalar(
         select(CallSession).where(
             CallSession.id == call_id,
@@ -215,7 +251,7 @@ async def cancel_call(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Call session not found")
 
     now = datetime.now(UTC)
-    if row.status == "ringing":
+    if row.status in ("calling", "ringing"):
         row.status = "missed"
         row.ended_at = now
     elif row.status == "active":
@@ -233,8 +269,20 @@ async def list_incoming_calls(
     session: SessionDep,
     settings: SettingsDep,
 ) -> IncomingCallsResponse:
-    """Admin polls incoming ringing calls and recent call logs for this tenant."""
-    await _expire_stale_ringing(session, ctx.tenant_id)
+    """Admin polls incoming calls and marks this tenant's admin presence online.
+
+    Any call in `calling` state is promoted to `ringing` here, confirming to the customer
+    that the call has genuinely reached the admin panel.
+    """
+    _admin_last_seen[ctx.tenant_id] = time.monotonic()
+    await _expire_stale_calls(session, ctx.tenant_id)
+
+    # Promote newly placed `calling` sessions to `ringing` now that an admin panel received them
+    await session.execute(
+        update(CallSession)
+        .where(CallSession.tenant_id == ctx.tenant_id, CallSession.status == "calling")
+        .values(status="ringing")
+    )
     await session.commit()
 
     ringing = (
@@ -251,7 +299,7 @@ async def list_incoming_calls(
             select(CallSession)
             .where(CallSession.tenant_id == ctx.tenant_id)
             .order_by(desc(CallSession.created_at))
-            .limit(20)
+            .limit(25)
         )
     ).all()
 
@@ -262,6 +310,7 @@ async def list_incoming_calls(
     )
     return IncomingCallsResponse(
         livekit_configured=configured,
+        admin_online=True,
         ringing=[_to_out(r) for r in ringing],
         recent=[_to_out(r) for r in recent],
     )
@@ -276,8 +325,9 @@ async def accept_call(
     settings: SettingsDep,
 ) -> AcceptCallResponse:
     """Admin accepts an incoming ringing call and receives a LiveKit room token."""
+    _admin_last_seen[ctx.tenant_id] = time.monotonic()
     lk_url, lk_key, lk_secret = _require_livekit(settings)
-    await _expire_stale_ringing(session, ctx.tenant_id)
+    await _expire_stale_calls(session, ctx.tenant_id)
 
     row = await session.scalar(
         select(CallSession).where(
@@ -287,11 +337,11 @@ async def accept_call(
     )
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Call session not found")
-    if row.status not in ("ringing", "active"):
+    if row.status not in ("calling", "ringing", "active"):
         raise HTTPException(status.HTTP_409_CONFLICT, f"Call is already {row.status}")
 
     admin_name = (body.admin_name or "").strip() or "Store Admin"
-    if row.status == "ringing":
+    if row.status in ("calling", "ringing"):
         row.status = "active"
         row.answered_at = datetime.now(UTC)
         row.answered_by = admin_name
@@ -325,6 +375,7 @@ async def reject_call(
     session: SessionDep,
 ) -> CallSessionOut:
     """Admin declines a ringing call."""
+    _admin_last_seen[ctx.tenant_id] = time.monotonic()
     row = await session.scalar(
         select(CallSession).where(
             CallSession.id == call_id,
@@ -333,7 +384,7 @@ async def reject_call(
     )
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Call session not found")
-    if row.status == "ringing":
+    if row.status in ("calling", "ringing"):
         row.status = "rejected"
         row.ended_at = datetime.now(UTC)
     await session.commit()
@@ -347,6 +398,7 @@ async def end_call(
     session: SessionDep,
 ) -> CallSessionOut:
     """Admin ends an active call."""
+    _admin_last_seen[ctx.tenant_id] = time.monotonic()
     row = await session.scalar(
         select(CallSession).where(
             CallSession.id == call_id,
@@ -356,7 +408,7 @@ async def end_call(
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Call session not found")
     now = datetime.now(UTC)
-    if row.status in ("ringing", "active"):
+    if row.status in ("calling", "ringing", "active"):
         row.status = "ended" if row.status == "active" else "rejected"
         row.ended_at = now
         if row.answered_at:
