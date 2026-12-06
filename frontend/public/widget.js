@@ -276,7 +276,13 @@
     ".log{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:10px;background:var(--hq-tint);overscroll-behavior:contain}",
     ".msg{max-width:86%;padding:9px 13px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 2px rgba(15,23,42,.06)}",
     ".msg.user{align-self:flex-end;background:var(--hq-surface);color:var(--hq-on-primary);border-bottom-right-radius:6px}",
-    ".msg.bot{align-self:flex-start;background:#fff;border:1px solid rgba(15,23,42,.08);border-bottom-left-radius:6px}",
+    ".msg.bot{align-self:flex-start;background:#fff;border:1px solid rgba(15,23,42,.08);border-bottom-left-radius:6px;white-space:normal}",
+    ".msg.bot .md-p{margin:0 0 6px;line-height:1.5;white-space:pre-wrap}.msg.bot .md-p:last-child{margin-bottom:0}",
+    ".msg.bot .md-h{margin:6px 0 4px;font-size:14.5px;font-weight:700;color:#111827;line-height:1.35}.msg.bot .md-h:first-child{margin-top:0}",
+    ".msg.bot .md-ul,.msg.bot .md-ol{margin:4px 0 6px;padding-left:18px;display:flex;flex-direction:column;gap:3px}.msg.bot .md-ul:last-child,.msg.bot .md-ol:last-child{margin-bottom:0}",
+    ".msg.bot .md-li{line-height:1.45}",
+    ".msg.bot strong{font-weight:700;color:#111827}",
+    ".msg.bot .md-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:var(--hq-tint);color:var(--hq-ink,#1d4ed8);padding:1px 6px;border-radius:6px;font-weight:600}",
     ".msg.err{align-self:flex-start;background:#fef2f2;border:1px solid #fca5a5;color:#7f1d1d}",
     ".msg.err button{margin-top:6px;display:block;min-height:44px;background:#7f1d1d;color:#fff;border:0;border-radius:10px;padding:6px 12px;cursor:pointer}",
     ".msg a{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}",
@@ -663,19 +669,76 @@
     return a;
   }
   /** Fills `el` with text nodes and <a> elements; the reply is never parsed as HTML. */
-  function renderText(el, value) {
+  var INLINE_RE = /(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|`[^`\n]+?`|https?:\/\/[^\s<>"'`]+)/gi;
+  function appendInline(parent, text) {
     var last = 0, m;
-    URL_RE.lastIndex = 0;
-    while ((m = URL_RE.exec(value)) !== null) {
-      var raw = trimUrl(m[0]);
-      var href = safeHref(raw);
-      if (!href) continue;
-      if (m.index > last) el.appendChild(document.createTextNode(value.slice(last, m.index)));
-      el.appendChild(makeLink(href, raw));
-      last = m.index + raw.length;
-      URL_RE.lastIndex = last;
+    INLINE_RE.lastIndex = 0;
+    while ((m = INLINE_RE.exec(text)) !== null) {
+      var tok = m[0];
+      if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      if (tok.slice(0, 2) === "**" && tok.slice(-2) === "**") {
+        parent.appendChild(h("strong", { text: tok.slice(2, -2) }));
+        last = m.index + tok.length;
+      } else if (tok.charAt(0) === "*" && tok.charAt(tok.length - 1) === "*" && tok.length > 2) {
+        parent.appendChild(h("em", { text: tok.slice(1, -1) }));
+        last = m.index + tok.length;
+      } else if (tok.charAt(0) === "`" && tok.charAt(tok.length - 1) === "`" && tok.length > 2) {
+        parent.appendChild(h("code", { "class": "md-code", text: tok.slice(1, -1) }));
+        last = m.index + tok.length;
+      } else {
+        var raw = trimUrl(tok);
+        var href = safeHref(raw);
+        if (href) {
+          parent.appendChild(makeLink(href, raw));
+          last = m.index + raw.length;
+          INLINE_RE.lastIndex = last;
+        } else {
+          parent.appendChild(document.createTextNode(tok));
+          last = m.index + tok.length;
+        }
+      }
     }
-    if (last < value.length) el.appendChild(document.createTextNode(value.slice(last)));
+    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+  }
+  function renderText(el, value) {
+    var lines = String(value || "").replace(/\r\n?/g, "\n").split("\n");
+    var listEl = null, listType = null;
+    function flushList() {
+      if (listEl) { el.appendChild(listEl); listEl = null; listType = null; }
+    }
+    lines.forEach(function (line) {
+      var trimmed = line.trim();
+      if (!trimmed) { flushList(); return; }
+      var hMatch = /^#{1,4}\s+(.+)$/.exec(trimmed);
+      if (hMatch) {
+        flushList();
+        var hd = h("div", { "class": "md-h" });
+        appendInline(hd, hMatch[1]);
+        el.appendChild(hd);
+        return;
+      }
+      var ulMatch = /^[-*•]\s+(.+)$/.exec(trimmed);
+      if (ulMatch) {
+        if (listType !== "ul") { flushList(); listType = "ul"; listEl = h("ul", { "class": "md-ul" }); }
+        var uli = h("li", { "class": "md-li" });
+        appendInline(uli, ulMatch[1]);
+        listEl.appendChild(uli);
+        return;
+      }
+      var olMatch = /^\d+[.)]\s+(.+)$/.exec(trimmed);
+      if (olMatch) {
+        if (listType !== "ol") { flushList(); listType = "ol"; listEl = h("ol", { "class": "md-ol" }); }
+        var oli = h("li", { "class": "md-li" });
+        appendInline(oli, olMatch[1]);
+        listEl.appendChild(oli);
+        return;
+      }
+      flushList();
+      var p = h("p", { "class": "md-p" });
+      appendInline(p, line);
+      el.appendChild(p);
+    });
+    flushList();
   }
   function beforeTyping() { return typing.parentNode === log ? typing : null; }
   function scrollDown() { log.scrollTop = log.scrollHeight; }
