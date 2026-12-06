@@ -22,10 +22,14 @@ from app.services.livekit_token import create_livekit_token
 router = APIRouter(prefix="/calls", tags=["calls"])
 
 RINGING_TIMEOUT_SECONDS = 45
+CALLER_HEARTBEAT_TIMEOUT_SECONDS = 9
+ACTIVE_CALL_STALE_SECONDS = 25
 ADMIN_ONLINE_WINDOW_SECONDS = 20
 
 # Per-tenant in-memory admin heartbeat timestamp (updated whenever /calls/incoming is polled)
 _admin_last_seen: dict[uuid.UUID, float] = {}
+# Per-call caller heartbeat timestamp (updated on /calls/start and /calls/{id}/status)
+_caller_last_seen: dict[uuid.UUID, float] = {}
 
 
 def _is_admin_online(tenant_id: uuid.UUID) -> bool:
@@ -100,16 +104,43 @@ def _require_livekit(settings: SettingsDep) -> tuple[str, str, str]:
 
 
 async def _expire_stale_calls(session: SessionDep, tenant_id: uuid.UUID) -> None:
-    cutoff = datetime.now(UTC) - timedelta(seconds=RINGING_TIMEOUT_SECONDS)
-    await session.execute(
-        update(CallSession)
-        .where(
-            CallSession.tenant_id == tenant_id,
-            CallSession.status.in_(["calling", "ringing"]),
-            CallSession.created_at < cutoff,
+    now_dt = datetime.now(UTC)
+    now_mono = time.monotonic()
+    cutoff = now_dt - timedelta(seconds=RINGING_TIMEOUT_SECONDS)
+
+    open_rows = (
+        await session.scalars(
+            select(CallSession).where(
+                CallSession.tenant_id == tenant_id,
+                CallSession.status.in_(["calling", "ringing", "active"]),
+            )
         )
-        .values(status="missed", ended_at=datetime.now(UTC))
-    )
+    ).all()
+
+    for r in open_rows:
+        last_caller = _caller_last_seen.get(r.id)
+        if r.status in ("calling", "ringing"):
+            caller_gone = (
+                last_caller is not None
+                and (now_mono - last_caller) > CALLER_HEARTBEAT_TIMEOUT_SECONDS
+            )
+            age_sec = (now_dt - r.created_at).total_seconds()
+            if r.created_at < cutoff or caller_gone or (last_caller is None and age_sec > CALLER_HEARTBEAT_TIMEOUT_SECONDS):
+                r.status = "missed"
+                r.ended_at = now_dt
+                _caller_last_seen.pop(r.id, None)
+        elif r.status == "active":
+            ans_age = (now_dt - (r.answered_at or r.created_at)).total_seconds()
+            caller_gone_active = (
+                (last_caller is not None and (now_mono - last_caller) > ACTIVE_CALL_STALE_SECONDS)
+                or (last_caller is None and ans_age > ACTIVE_CALL_STALE_SECONDS)
+            )
+            if caller_gone_active:
+                r.status = "ended"
+                r.ended_at = now_dt
+                if r.answered_at:
+                    r.duration_sec = max(0, int((now_dt - r.answered_at).total_seconds()))
+                _caller_last_seen.pop(r.id, None)
 
 
 def _to_out(row: CallSession) -> CallSessionOut:
@@ -170,6 +201,32 @@ async def start_call(
             "ADMIN_OFFLINE",
         )
 
+    # Check if admin is currently on an active call (single-line busy check)
+    active_existing = await session.scalar(
+        select(CallSession).where(
+            CallSession.tenant_id == ctx.tenant_id,
+            CallSession.status == "active",
+        )
+    )
+    if active_existing is not None:
+        busy_call = CallSession(
+            id=call_id,
+            tenant_id=ctx.tenant_id,
+            room_name=room_name,
+            caller_name=caller_name,
+            caller_phone=caller_phone,
+            caller_page_url=caller_page,
+            caller_orders_count=body.caller_orders_count,
+            status="missed",
+            ended_at=datetime.now(UTC),
+        )
+        session.add(busy_call)
+        await session.commit()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "ADMIN_BUSY",
+        )
+
     pending_rows = (
         await session.scalars(
             select(CallSession).where(
@@ -191,6 +248,7 @@ async def start_call(
     )
     session.add(call)
     await session.commit()
+    _caller_last_seen[call_id] = time.monotonic()
 
     token = create_livekit_token(
         api_key=lk_key,
@@ -229,6 +287,8 @@ async def get_call_status(
     )
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Call session not found")
+    if row.status in ("calling", "ringing", "active"):
+        _caller_last_seen[call_id] = time.monotonic()
     await session.commit()
     return _to_out(row)
 
@@ -259,6 +319,7 @@ async def cancel_call(
         row.ended_at = now
         if row.answered_at:
             row.duration_sec = max(0, int((now - row.answered_at).total_seconds()))
+    _caller_last_seen.pop(call_id, None)
     await session.commit()
     return _to_out(row)
 
@@ -387,6 +448,7 @@ async def reject_call(
     if row.status in ("calling", "ringing"):
         row.status = "rejected"
         row.ended_at = datetime.now(UTC)
+    _caller_last_seen.pop(call_id, None)
     await session.commit()
     return _to_out(row)
 
@@ -413,5 +475,6 @@ async def end_call(
         row.ended_at = now
         if row.answered_at:
             row.duration_sec = max(0, int((now - row.answered_at).total_seconds()))
+    _caller_last_seen.pop(call_id, None)
     await session.commit()
     return _to_out(row)
