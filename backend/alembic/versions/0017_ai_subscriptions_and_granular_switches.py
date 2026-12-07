@@ -16,12 +16,12 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 DEFAULT_AI_FEATURES_JSON = (
-    '{"photo_listing":true,"order_parser":true,"landing_copy":true,'
-    '"order_risk":true,"recovery_pitch":true,"business_brief":true,'
-    '"review_reply":true,"admin_copilot":true}'
+    '{"photo_listing": true, "order_parser": true, "landing_copy": true, '
+    '"order_risk": true, "recovery_pitch": true, "business_brief": true, '
+    '"review_reply": true, "admin_copilot": true}'
 )
 DEFAULT_PORTAL_MENUS_JSON = (
-    '["dashboard","orders","products","categories","analytics","integrations","widget","guide"]'
+    '["dashboard", "orders", "products", "categories", "analytics", "integrations", "widget", "guide"]'
 )
 
 
@@ -43,7 +43,7 @@ def upgrade() -> None:
         sa.Column(
             "merchant_ai_features",
             postgresql.JSONB(astext_type=sa.Text()),
-            server_default=sa.text(f"'{DEFAULT_AI_FEATURES_JSON}'::jsonb"),
+            server_default=sa.literal_column(f"'{DEFAULT_AI_FEATURES_JSON}'::jsonb"),
             nullable=False,
         ),
     )
@@ -52,7 +52,7 @@ def upgrade() -> None:
         sa.Column(
             "portal_menus",
             postgresql.JSONB(astext_type=sa.Text()),
-            server_default=sa.text(f"'{DEFAULT_PORTAL_MENUS_JSON}'::jsonb"),
+            server_default=sa.literal_column(f"'{DEFAULT_PORTAL_MENUS_JSON}'::jsonb"),
             nullable=False,
         ),
     )
