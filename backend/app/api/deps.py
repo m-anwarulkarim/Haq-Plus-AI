@@ -1,5 +1,6 @@
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, status
@@ -11,6 +12,7 @@ from app.core.rate_limit import get_storefront_limiter
 from app.core.security import PUBLIC_KEY_PREFIX, SECRET_KEY_PREFIX, hash_secret
 from app.db.session import get_session
 from app.models import ApiKey, Tenant
+from app.models.tenant import DEFAULT_MERCHANT_AI_FEATURES, DEFAULT_PORTAL_MENUS
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
@@ -26,6 +28,12 @@ class TenantContext:
     live_call_enabled: bool = True
     web_push_enabled: bool = True
     merchant_ai_enabled: bool = True
+    plan_name: str = "Enterprise AI"
+    monthly_fee_bdt: int = 1490
+    subscription_expires_at: datetime | None = None
+    is_subscription_expired: bool = False
+    merchant_ai_features: dict[str, bool] = field(default_factory=lambda: dict(DEFAULT_MERCHANT_AI_FEATURES))
+    portal_menus: list[str] = field(default_factory=lambda: list(DEFAULT_PORTAL_MENUS))
 
 
 def _unauthorized() -> HTTPException:
@@ -37,6 +45,13 @@ def _context_for(tenant: Tenant | None, api_key_id: uuid.UUID | None) -> TenantC
         raise _unauthorized()
     if not tenant.is_active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This account is suspended")
+
+    raw_features = tenant.merchant_ai_features if isinstance(tenant.merchant_ai_features, dict) else {}
+    merged_features = {k: bool(raw_features.get(k, v)) for k, v in DEFAULT_MERCHANT_AI_FEATURES.items()}
+    raw_menus = tenant.portal_menus if isinstance(tenant.portal_menus, list) else DEFAULT_PORTAL_MENUS
+    exp = tenant.subscription_expires_at
+    is_expired = bool(exp is not None and exp <= datetime.now(UTC))
+
     return TenantContext(
         tenant_id=tenant.id,
         api_key_id=api_key_id,
@@ -46,6 +61,12 @@ def _context_for(tenant: Tenant | None, api_key_id: uuid.UUID | None) -> TenantC
         live_call_enabled=tenant.live_call_enabled,
         web_push_enabled=tenant.web_push_enabled,
         merchant_ai_enabled=tenant.merchant_ai_enabled,
+        plan_name=tenant.plan_name or "Enterprise AI",
+        monthly_fee_bdt=tenant.monthly_fee_bdt or 1490,
+        subscription_expires_at=exp,
+        is_subscription_expired=is_expired,
+        merchant_ai_features=merged_features,
+        portal_menus=[str(m) for m in raw_menus],
     )
 
 
@@ -110,7 +131,13 @@ async def enforce_storefront_rate_limit(ctx: StorefrontTenant) -> None:
         )
 
 
+def require_active_ai_subscription(ctx: TenantContext) -> None:
+    if ctx.is_subscription_expired:
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "AI_SUBSCRIPTION_EXPIRED")
+
+
 def require_chat_enabled(ctx: StorefrontTenant) -> None:
+    require_active_ai_subscription(ctx)
     if not ctx.chat_enabled:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Chat is disabled for this account")
 
@@ -122,5 +149,6 @@ def require_image_search_enabled(ctx: StorefrontTenant) -> None:
 
 
 def check_live_call_enabled(ctx: TenantContext) -> None:
+    require_active_ai_subscription(ctx)
     if not ctx.live_call_enabled:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "LIVE_CALL_DISABLED")

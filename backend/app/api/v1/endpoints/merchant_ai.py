@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.agents.llm_resilience import LlmBusyError, LlmUnavailableError
 from app.agents.runtime import ChatRuntime, LlmNotConfiguredError, get_chat_runtime
-from app.api.deps import AdminTenant, SessionDep
+from app.api.deps import AdminTenant, SessionDep, require_active_ai_subscription
 from app.services import merchant_ai_service
 from app.services.bg_remover import BackgroundMode
 from app.services.llm_settings_service import load_llm_config
@@ -19,9 +19,12 @@ router = APIRouter(prefix="/merchant-ai", tags=["merchant-ai"])
 MAX_PHOTO_BYTES = 8 * 1024 * 1024  # 8 MB
 
 
-def _require_merchant_ai(ctx: AdminTenant) -> None:
+def _require_merchant_ai(ctx: AdminTenant, feature_key: str | None = None) -> None:
+    require_active_ai_subscription(ctx)
     if not ctx.merchant_ai_enabled:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "MERCHANT_AI_DISABLED")
+    if feature_key and not ctx.merchant_ai_features.get(feature_key, True):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"AI_FEATURE_LOCKED:{feature_key}")
 
 
 async def _get_llm_or_503(session: SessionDep, runtime: ChatRuntime) -> Any:
@@ -51,8 +54,12 @@ class GenericJsonPayload(BaseModel):
 @router.get("/status")
 async def merchant_ai_status(ctx: AdminTenant) -> dict[str, Any]:
     return {
-        "enabled": ctx.merchant_ai_enabled,
+        "enabled": ctx.merchant_ai_enabled and not ctx.is_subscription_expired,
         "tenant_name": ctx.tenant_name,
+        "plan_name": ctx.plan_name,
+        "is_subscription_expired": ctx.is_subscription_expired,
+        "subscription_expires_at": ctx.subscription_expires_at,
+        "features": ctx.merchant_ai_features,
     }
 
 
@@ -69,7 +76,7 @@ async def product_from_photo(
     store_name: str | None = Form(default=None),
 ) -> dict[str, Any]:
     """Generate cleaned WebP product image + bilingual title, description, specs, and SEO from 1 photo."""
-    _require_merchant_ai(ctx)
+    _require_merchant_ai(ctx, "photo_listing")
     llm = await _get_llm_or_503(session, runtime)
 
     raw_bytes: bytes | None = None
@@ -117,7 +124,7 @@ async def parse_order(
     session: SessionDep,
     runtime: Annotated[ChatRuntime, Depends(get_chat_runtime)],
 ) -> merchant_ai_service.ParsedOrderOut:
-    _require_merchant_ai(ctx)
+    _require_merchant_ai(ctx, "order_parser")
     llm = await _get_llm_or_503(session, runtime)
     return await merchant_ai_service.parse_order_message(llm, body.text, body.catalog)
 
@@ -129,7 +136,7 @@ async def landing_copy(
     session: SessionDep,
     runtime: Annotated[ChatRuntime, Depends(get_chat_runtime)],
 ) -> merchant_ai_service.LandingCopyOut:
-    _require_merchant_ai(ctx)
+    _require_merchant_ai(ctx, "landing_copy")
     llm = await _get_llm_or_503(session, runtime)
     return await merchant_ai_service.generate_landing_copy(llm, body.data)
 
@@ -141,7 +148,7 @@ async def order_risk(
     session: SessionDep,
     runtime: Annotated[ChatRuntime, Depends(get_chat_runtime)],
 ) -> merchant_ai_service.OrderRiskOut:
-    _require_merchant_ai(ctx)
+    _require_merchant_ai(ctx, "order_risk")
     llm = await _get_llm_or_503(session, runtime)
     return await merchant_ai_service.analyze_order_risk(llm, body.data)
 
@@ -153,7 +160,7 @@ async def recovery_pitch(
     session: SessionDep,
     runtime: Annotated[ChatRuntime, Depends(get_chat_runtime)],
 ) -> merchant_ai_service.RecoveryPitchOut:
-    _require_merchant_ai(ctx)
+    _require_merchant_ai(ctx, "recovery_pitch")
     llm = await _get_llm_or_503(session, runtime)
     payload = {"store_name": ctx.tenant_name, **body.data}
     return await merchant_ai_service.generate_recovery_pitch(llm, payload)
@@ -166,7 +173,7 @@ async def business_brief(
     session: SessionDep,
     runtime: Annotated[ChatRuntime, Depends(get_chat_runtime)],
 ) -> merchant_ai_service.BusinessBriefOut:
-    _require_merchant_ai(ctx)
+    _require_merchant_ai(ctx, "business_brief")
     llm = await _get_llm_or_503(session, runtime)
     return await merchant_ai_service.generate_business_brief(llm, body.data)
 
@@ -178,7 +185,7 @@ async def review_reply(
     session: SessionDep,
     runtime: Annotated[ChatRuntime, Depends(get_chat_runtime)],
 ) -> merchant_ai_service.ReviewReplyOut:
-    _require_merchant_ai(ctx)
+    _require_merchant_ai(ctx, "review_reply")
     llm = await _get_llm_or_503(session, runtime)
     payload = {"store_name": ctx.tenant_name, **body.data}
     return await merchant_ai_service.generate_review_reply(llm, payload)
@@ -191,6 +198,6 @@ async def admin_copilot(
     session: SessionDep,
     runtime: Annotated[ChatRuntime, Depends(get_chat_runtime)],
 ) -> merchant_ai_service.CopilotReplyOut:
-    _require_merchant_ai(ctx)
+    _require_merchant_ai(ctx, "admin_copilot")
     llm = await _get_llm_or_503(session, runtime)
     return await merchant_ai_service.ask_admin_copilot(llm, body.data)

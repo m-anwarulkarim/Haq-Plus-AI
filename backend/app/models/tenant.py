@@ -1,13 +1,37 @@
 import uuid
 from datetime import datetime
 
+from typing import Any
+
 from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, String, Text, func, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 
 MAX_ASSISTANT_INSTRUCTIONS = 2000
+
+DEFAULT_MERCHANT_AI_FEATURES: dict[str, bool] = {
+    "photo_listing": True,
+    "order_parser": True,
+    "landing_copy": True,
+    "order_risk": True,
+    "recovery_pitch": True,
+    "business_brief": True,
+    "review_reply": True,
+    "admin_copilot": True,
+}
+
+DEFAULT_PORTAL_MENUS: list[str] = [
+    "dashboard",
+    "orders",
+    "products",
+    "categories",
+    "analytics",
+    "integrations",
+    "widget",
+    "guide",
+]
 
 
 class Tenant(Base):
@@ -37,6 +61,17 @@ class Tenant(Base):
     live_call_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     web_push_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     merchant_ai_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    plan_name: Mapped[str] = mapped_column(String(100), server_default=text("'Enterprise AI'"))
+    monthly_fee_bdt: Mapped[int] = mapped_column(Integer, server_default=text("1490"))
+    subscription_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    merchant_ai_features: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        default=lambda: dict(DEFAULT_MERCHANT_AI_FEATURES),
+    )
+    portal_menus: Mapped[list[str]] = mapped_column(
+        JSONB,
+        default=lambda: list(DEFAULT_PORTAL_MENUS),
+    )
     assistant_instructions: Mapped[str | None] = mapped_column(Text)
     pii_retention_days: Mapped[int | None] = mapped_column(Integer)  # None = keep customer data
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

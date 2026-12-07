@@ -36,6 +36,11 @@ EDITABLE_FIELDS = (
     "live_call_enabled",
     "web_push_enabled",
     "merchant_ai_enabled",
+    "plan_name",
+    "monthly_fee_bdt",
+    "subscription_expires_at",
+    "merchant_ai_features",
+    "portal_menus",
     "assistant_instructions",
     "pii_retention_days",
 )

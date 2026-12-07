@@ -19,4 +19,15 @@ async def read_me(ctx: AdminTenant, session: SessionDep) -> TenantMe:
         .order_by(ApiKey.created_at.desc())
         .limit(1)
     )
-    return TenantMe(id=tenant.id, name=tenant.name, slug=tenant.slug, public_key=public_key)
+    return TenantMe(
+        id=tenant.id,
+        name=tenant.name,
+        slug=tenant.slug,
+        public_key=public_key,
+        plan_name=ctx.plan_name,
+        monthly_fee_bdt=ctx.monthly_fee_bdt,
+        subscription_expires_at=ctx.subscription_expires_at,
+        is_subscription_expired=ctx.is_subscription_expired,
+        portal_menus=ctx.portal_menus,
+        merchant_ai_features=ctx.merchant_ai_features,
+    )

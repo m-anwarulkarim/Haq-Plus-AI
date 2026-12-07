@@ -23,6 +23,10 @@ NOT_NULLABLE = (
     "live_call_enabled",
     "web_push_enabled",
     "merchant_ai_enabled",
+    "plan_name",
+    "monthly_fee_bdt",
+    "merchant_ai_features",
+    "portal_menus",
 )
 
 
@@ -44,6 +48,11 @@ class TenantUpdate(BaseModel):
     live_call_enabled: bool | None = None
     web_push_enabled: bool | None = None
     merchant_ai_enabled: bool | None = None
+    plan_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)] | None = None
+    monthly_fee_bdt: Annotated[int, Field(ge=0, le=500000)] | None = None
+    subscription_expires_at: datetime | None = None
+    merchant_ai_features: dict[str, bool] | None = None
+    portal_menus: list[str] | None = None
     assistant_instructions: Instructions | None = None
     pii_retention_days: Annotated[int, Field(ge=30, le=3650)] | None = Field(
         default=None, description="Erase customer contact details of orders older than this; null keeps them."
@@ -71,6 +80,11 @@ class TenantOut(BaseModel):
     live_call_enabled: bool
     web_push_enabled: bool
     merchant_ai_enabled: bool
+    plan_name: str
+    monthly_fee_bdt: int
+    subscription_expires_at: datetime | None
+    merchant_ai_features: dict[str, bool]
+    portal_menus: list[str]
     assistant_instructions: str | None
     pii_retention_days: int | None
     created_at: datetime

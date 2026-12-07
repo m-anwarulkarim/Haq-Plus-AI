@@ -34,6 +34,11 @@ export type TenantDetail = {
   live_call_enabled: boolean
   web_push_enabled: boolean
   merchant_ai_enabled: boolean
+  plan_name: string
+  monthly_fee_bdt: number
+  subscription_expires_at: string | null
+  merchant_ai_features: Record<string, boolean>
+  portal_menus: string[]
   assistant_instructions: string | null
   pii_retention_days: number | null
   created_at: string
@@ -80,6 +85,11 @@ export type TenantPatch = Partial<{
   live_call_enabled: boolean
   web_push_enabled: boolean
   merchant_ai_enabled: boolean
+  plan_name: string
+  monthly_fee_bdt: number
+  subscription_expires_at: string | null
+  merchant_ai_features: Record<string, boolean>
+  portal_menus: string[]
   assistant_instructions: string | null
   pii_retention_days: number | null
 }>

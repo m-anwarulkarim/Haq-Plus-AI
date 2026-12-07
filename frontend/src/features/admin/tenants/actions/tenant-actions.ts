@@ -147,6 +147,31 @@ export async function setTenantFlagAction(
   return patchTenant(tenantId, { [parsed.data]: value }, value ? on : off)
 }
 
+export async function saveTenantAiSubscriptionAction(
+  tenantId: string,
+  payload: {
+    plan_name: string
+    monthly_fee_bdt: number
+    subscription_expires_at: string | null
+    merchant_ai_features: Record<string, boolean>
+    portal_menus: string[]
+  },
+): Promise<ActionResult> {
+  const planName = payload.plan_name.trim() || "Enterprise AI"
+  const fee = Math.max(0, Math.min(500000, Math.round(Number(payload.monthly_fee_bdt) || 0)))
+  return patchTenant(
+    tenantId,
+    {
+      plan_name: planName,
+      monthly_fee_bdt: fee,
+      subscription_expires_at: payload.subscription_expires_at || null,
+      merchant_ai_features: payload.merchant_ai_features,
+      portal_menus: payload.portal_menus,
+    },
+    "AI subscription plan, menu locks & granular AI features saved.",
+  )
+}
+
 export async function deleteTenantAction(tenantId: string, confirmSlug: string): Promise<ActionResult> {
   if (!confirmSlug) return failure("Type the tenant slug to confirm.")
   return runAction(async () => {

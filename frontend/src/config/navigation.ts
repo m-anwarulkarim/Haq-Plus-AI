@@ -11,21 +11,22 @@ import {
 } from "lucide-react"
 
 export type NavItem = {
+  id: string
   title: string
   href: string
   icon: LucideIcon
 }
 
 export const mainNav: readonly NavItem[] = [
-  { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { title: "Orders", href: "/orders", icon: ShoppingCart },
-  { title: "Products", href: "/products", icon: Package },
-  { title: "Categories", href: "/categories", icon: FolderTree },
-  { title: "Analytics", href: "/analytics", icon: BarChart3 },
+  { id: "dashboard", title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { id: "orders", title: "Orders", href: "/orders", icon: ShoppingCart },
+  { id: "products", title: "Products", href: "/products", icon: Package },
+  { id: "categories", title: "Categories", href: "/categories", icon: FolderTree },
+  { id: "analytics", title: "Analytics", href: "/analytics", icon: BarChart3 },
 ]
 
 export const settingsNav: readonly NavItem[] = [
-  { title: "Integrations", href: "/settings/integrations", icon: Plug },
-  { title: "Chat widget", href: "/settings/widget", icon: MessageSquare },
-  { title: "Integration guide", href: "/settings/guide", icon: BookOpen },
+  { id: "integrations", title: "Integrations", href: "/settings/integrations", icon: Plug },
+  { id: "widget", title: "Chat widget", href: "/settings/widget", icon: MessageSquare },
+  { id: "guide", title: "Integration guide", href: "/settings/guide", icon: BookOpen },
 ]

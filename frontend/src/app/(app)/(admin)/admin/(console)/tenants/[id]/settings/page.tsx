@@ -6,6 +6,7 @@ import { FeatureSwitches } from "@/features/admin/tenants/components/feature-swi
 import { InstructionsForm } from "@/features/admin/tenants/components/instructions-form"
 import { ErasureCard, RetentionForm } from "@/features/admin/tenants/components/privacy-controls"
 import { ProfileForm } from "@/features/admin/tenants/components/profile-form"
+import { SubscriptionAndAiMatrix } from "@/features/admin/tenants/components/subscription-and-ai-matrix"
 
 function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
@@ -40,6 +41,19 @@ export default async function TenantSettingsPage({ params }: PageProps<"/admin/t
             web_push_enabled: tenant.web_push_enabled ?? true,
             merchant_ai_enabled: tenant.merchant_ai_enabled ?? true,
           }}
+        />
+      </Section>
+      <Section
+        title="Subscription plan, portal menu locks & granular AI features"
+        description="Set paid AI plan tier, expiry date, visible PRO menu locks, and individual Merchant AI tool switches."
+      >
+        <SubscriptionAndAiMatrix
+          tenantId={tenant.id}
+          initialPlanName={tenant.plan_name ?? "Enterprise AI"}
+          initialMonthlyFee={tenant.monthly_fee_bdt ?? 1490}
+          initialExpiresAt={tenant.subscription_expires_at ?? null}
+          initialAiFeatures={tenant.merchant_ai_features ?? {}}
+          initialPortalMenus={tenant.portal_menus ?? []}
         />
       </Section>
       <Section title="Assistant behaviour" description="Per-tenant guidance appended to the assistant's prompt.">
